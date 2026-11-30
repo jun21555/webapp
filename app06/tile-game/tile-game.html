@@ -34,10 +34,11 @@
     flex-direction: column;
     align-items: center;
     padding:
-      calc(env(safe-area-inset-top) + 6px)
-      12px
-      calc(env(safe-area-inset-bottom) + 6px);
+      calc(env(safe-area-inset-top) + 4px)
+      10px
+      calc(env(safe-area-inset-bottom) + 4px);
     gap: 0;
+    overflow: hidden;
   }
 
   /* ── ヘッダー ── */
@@ -47,7 +48,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
     flex-shrink: 0;
   }
   #home-btn {
@@ -86,10 +87,9 @@
   .ctrl-btn svg { width: 18px; height: 18px; }
 
   /* ── グリッド共通 ── */
-  .grid-section { width: 100%; max-width: 420px; flex-shrink: 0; }
   .grid-label {
     font-size: 10px; color: #00cc40; letter-spacing: 2px;
-    text-align: center; margin-bottom: 3px;
+    text-align: center; margin-bottom: 2px;
     text-shadow: 0 0 6px #00cc4066;
   }
   .grid {
@@ -98,7 +98,7 @@
     gap: 2px;
   }
   .tile {
-    width: 100%; aspect-ratio: 1;
+    width: 100%;
     border-radius: 3px;
     transition: background 0.12s;
   }
@@ -111,31 +111,53 @@
     box-shadow: inset 1px 1px 0 #333, inset -1px -1px 0 #000, inset 0 0 0 1px #111;
   }
 
-  /* 目標グリッドは幅50%・正方形タイル維持で小さく */
+  /* 目標グリッド：幅38%・正方形タイル */
   #target-section {
-    max-width: 420px;
+    width: 100%; max-width: 420px;
     display: flex;
     flex-direction: column;
     align-items: center;
+    flex-shrink: 0;
   }
   #target-grid {
-    width: 50%;   /* ← 幅を半分にすることでタイルが半分サイズになる */
+    width: 38%;
     gap: 1px;
     grid-template-columns: repeat(8, 1fr);
   }
   #target-grid .tile {
     border-radius: 2px;
-    aspect-ratio: 1;  /* 正方形を維持 */
+    aspect-ratio: 1;
     box-shadow: none;
   }
-  #target-grid .tile.red  { background: #d8d8d8; }
+  #target-grid .tile.red  { background: #d0d0d0; }
   #target-grid .tile.blue { background: #2a2a2a; }
+
+  /* 現在タイル：残り高さを flex で埋める */
+  #current-section {
+    width: 100%; max-width: 420px;
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  #current-grid {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    gap: 2px;
+  }
+  #current-grid .tile {
+    width: 100%; height: 100%;
+    aspect-ratio: unset;
+  }
 
   /* ── 仕切り ── */
   .divider {
     width: 100%; max-width: 420px;
     border: none; border-top: 1px solid #00ff5033;
-    margin: 4px 0;
+    margin: 2px 0;
     flex-shrink: 0;
   }
 
@@ -149,11 +171,11 @@
     border-radius: 4px;
     cursor: pointer; letter-spacing: 3px;
     box-shadow: 0 0 12px #00ff5055, inset 0 0 8px #00ff5011;
-    height: 44px;
+    height: 42px;
     width: 100%; max-width: 420px;
     transition: transform .1s, box-shadow .1s, background .1s;
     flex-shrink: 0;
-    margin: 4px 0;
+    margin: 2px 0;
     font-family: "Courier New", Courier, monospace;
     text-shadow: 0 0 8px #00ff50;
   }
@@ -169,7 +191,7 @@
     width: 100%; max-width: 420px;
     display: flex; justify-content: space-around;
     flex-shrink: 0;
-    margin-top: 4px;
+    margin-top: 2px;
   }
   .hud-item { text-align: center; }
   .hud-label { font-size: 10px; color: #00883a; letter-spacing: 1px; }
@@ -245,15 +267,15 @@
 </div>
 
 <!-- 目標グリッド（小さめ） -->
-<div class="grid-section" id="target-section">
+<div id="target-section">
   <p class="grid-label">🎯 目標パターン（左右対称）</p>
-  <div class="grid" id="target-grid" style="gap:2px;"></div>
+  <div class="grid" id="target-grid"></div>
 </div>
 
 <hr class="divider">
 
 <!-- 現在のタイル -->
-<div class="grid-section">
+<div id="current-section">
   <p class="grid-label">🎮 現在のタイル</p>
   <div class="grid" id="current-grid"></div>
 </div>
