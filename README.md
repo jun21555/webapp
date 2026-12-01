@@ -9,6 +9,7 @@ iPhone 向けの小さな WEB アプリ集です。GitHub Pages で公開する�
 | [app07 ランチャー](app07/index.html) | app07 のアプリをホーム画面風に並べたランチャー |
 | [ふせチャレ](app07/phone-down/phone-down.html) | スマホを伏せて置いている時間が長いほど高スコア。デトックスの森に生きものが集まるスマホ依存対策アプリ |
 | [app06 ランチャー](app06/index.html) | app06 のアプリをホーム画面風に並べたランチャー |
+| [今日の和暦](app06/wareki/wareki.html) | 今日が和暦（令和）で何年かを大きく表示。平成・昭和が続いていたら何年か、干支、今年の何日目も表示 |
 | [オンライン エアホッケー](app06/air-hockey/air-hockey.html) | Firebase（ログイン＋Realtime Database）で、別の端末の人とリアルタイムに対戦できるエアホッケー。4文字の部屋コード／招待リンクで参加、7点先取、再戦。CPU 対戦（3段階）と1台でふたり対戦はオフラインでも遊べる |
 | [騒音計](app06/noise-meter/noise-meter.html) | iPhone のマイクでまわりの音の大きさを dB で表示。A特性／Z特性、Fast／Slow、最小・平均(Leq)・最大、直近60秒のグラフ、音の大きさの目安、補正（キャリブレーション）。音声は端末内で処理し録音・送信しない |
 | [株ノート](app06/kabu-note/kabu-note.html) | 日本株の株価チャート（ローソク足・移動平均・ボリンジャー・RSI・MACD、最長10年）、期間分析、PER・PBR・ROE などの指標、業績・配当の推移、企業情報、株主優待と権利付最終日、銘柄比較、保有株の損益メモ。データは GitHub Actions が毎日自動取得 |
@@ -170,6 +171,13 @@ Firestore には `othello/{部屋コード}` に盤面（64文字）・手番・
 
 iPhone のホーム画面から開いたアプリで Google ログインがうまくいかないときは、メール / パスワードでログインしてください。
 
+### 今日の和暦（app06/wareki）
+
+- 開いた日の西暦・月日・曜日と、和暦（令和◯年）を大きく表示。1年目は「元年」と表示
+- 平成・昭和がもし今も続いていたら何年か（例: 2026年 → 平成38年・昭和101年）を並べて表示
+- 干支（例: 丙午）と、今年の何日目／残り何日も表示
+- 日付が変わると自動で表示を更新。通信なしで動き、Service Worker でオフラインでも起動できます
+
 ### 今日は何の日（app06/kyou-nan-no-hi）
 
 - 開いた日の「記念日・年中行事／できごと／誕生日／忌日」をタブで切り替えて表示。日本の記念日を優先して「今日は○○の日」を大きく表示し、🎲 でほかの記念日に切り替え
@@ -290,6 +298,7 @@ iPhone のホーム画面から開いたアプリで Google ログインがう�
 
 ```sh
 python3 -m http.server 8000
+# → http://localhost:8000/app06/wareki/wareki.html
 # → http://localhost:8000/app06/weather/weather.html
 # → http://localhost:8000/app06/kyou-nan-no-hi/kyou-nan-no-hi.html
 # → http://localhost:8000/app06/family-calendar/family-calendar.html
