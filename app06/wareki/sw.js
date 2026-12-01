@@ -1,6 +1,6 @@
 // 今日の和暦 Service Worker: アプリ本体をキャッシュしてオフラインでも起動できるようにする
-const CACHE = 'wareki-v1';
-const SHELL = ['wareki.html', 'manifest.webmanifest', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'wareki-v2';
+const SHELL = ['wareki.html', 'eto-art.js', 'manifest.webmanifest', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
