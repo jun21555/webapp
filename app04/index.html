@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,6 +16,7 @@
     --radius:14px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{touch-action:pan-x pan-y} /* スクロールのみ許可。ダブルタップ・ピンチ拡大を無効化 */
   html,body{margin:0;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
     -webkit-text-size-adjust:100%}
@@ -197,6 +198,24 @@
   </div>
 </div>
 
+<script>
+// ---------- 画面の拡大（ピンチ・ダブルタップ）を防ぐ ----------
+(function(){
+  ['gesturestart','gesturechange','gestureend'].forEach(function(type){
+    document.addEventListener(type, function(e){ e.preventDefault(); }, {passive:false});
+  });
+  document.addEventListener('touchmove', function(e){
+    if (e.touches.length > 1) e.preventDefault();
+  }, {passive:false});
+  // ボタンや入力欄は連打・操作を妨げないよう対象外にする
+  var lastTouchEnd = 0;
+  document.addEventListener('touchend', function(e){
+    var now = Date.now();
+    if (now - lastTouchEnd <= 300 && !e.target.closest('button,input,textarea,select,a,label')) e.preventDefault();
+    lastTouchEnd = now;
+  }, {passive:false});
+})();
+</script>
 <script>
 (function(){
   "use strict";
