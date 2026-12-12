@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#5b2bb5"/>
+      <stop offset="0.55" stop-color="#2a0f63"/>
+      <stop offset="1" stop-color="#0d0526"/>
+    </radialGradient>
+    <radialGradient id="iris" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff6c9"/>
+      <stop offset="0.35" stop-color="#ffd166"/>
+      <stop offset="1" stop-color="#ff7ad9"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g fill="#ffffff" opacity="0.55">
+    <circle cx="92" cy="96" r="4"/><circle cx="420" cy="80" r="3"/><circle cx="440" cy="400" r="4"/>
+    <circle cx="70" cy="420" r="3"/><circle cx="380" cy="150" r="2.5"/><circle cx="130" cy="330" r="2.5"/>
+  </g>
+  <!-- hexagon -->
+  <polygon points="256,72 415,164 415,348 256,440 97,348 97,164" fill="none" stroke="#c9a7ff" stroke-width="16" stroke-linejoin="round" filter="url(#glow)"/>
+  <!-- eye -->
+  <path d="M136 256 Q256 150 376 256 Q256 362 136 256 Z" fill="#160733" stroke="#ffe7a3" stroke-width="12" stroke-linejoin="round" filter="url(#glow)"/>
+  <circle cx="256" cy="256" r="58" fill="url(#iris)"/>
+  <polygon points="256,222 285,239 285,273 256,290 227,273 227,239" fill="#160733"/>
+  <circle cx="276" cy="236" r="10" fill="#ffffff" opacity="0.9"/>
+</svg>
