@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>多角形マインドリーダー</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="多角形よみ">
+<meta name="theme-color" content="#140734">
+<style>
+  :root{
+    --bg1:#0d0526;--bg2:#2a0f63;--ink:#f3ecff;--sub:#b9a6e6;--gold:#ffd166;--pink:#ff7ad9;--violet:#c9a7ff;
+    --card:rgba(255,255,255,.08);--card2:rgba(255,255,255,.16);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;touch-action:pan-x pan-y;overscroll-behavior:none}
+  body{
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    background:radial-gradient(120% 80% at 50% 25%,#3b168a 0%,var(--bg2) 35%,var(--bg1) 80%);
+    background-attachment:fixed;-webkit-user-select:none;user-select:none;overflow:hidden;
+  }
+  #stars{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+  main{
+    position:relative;height:100dvh;display:flex;flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px);
+  }
+  .top{display:flex;align-items:center;gap:10px;height:48px;flex:none}
+  .btn{min-width:44px;height:44px;border:0;border-radius:22px;background:var(--card);color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:16px;font-weight:700;
+    padding:0 18px;transition:transform .12s,background .12s;cursor:pointer;text-decoration:none}
+  .btn:active{transform:scale(.92);background:var(--card2)}
+  .btn svg{width:22px;height:22px}
+  .btn.round{width:44px;padding:0}
+  .title{flex:1;font-size:16px;font-weight:700;letter-spacing:.08em;color:var(--sub)}
+  .meter{font-size:12px;color:var(--sub);text-align:right;min-width:84px;opacity:0;transition:opacity .4s}
+  .meter.show{opacity:1}
+  .meter b{display:block;font-size:18px;color:var(--gold);font-variant-numeric:tabular-nums}
+
+  /* 水晶玉エリア */
+  .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:18px}
+  .orb-wrap{position:relative;width:min(64vw,250px);aspect-ratio:1;flex:none}
+  .orb{position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(255,255,255,0) 22%),
+               radial-gradient(circle at 50% 55%,#6b34d6 0%,#3a138f 45%,#150636 75%);
+    box-shadow:0 0 40px rgba(201,167,255,.45),0 0 120px rgba(255,122,217,.18),inset 0 -20px 50px rgba(0,0,0,.55);
+    animation:breathe 4s ease-in-out infinite;overflow:hidden}
+  .orb.think{animation:breathe .9s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:0 0 40px rgba(201,167,255,.45),0 0 120px rgba(255,122,217,.18),inset 0 -20px 50px rgba(0,0,0,.55)}
+    50%{box-shadow:0 0 64px rgba(201,167,255,.75),0 0 160px rgba(255,122,217,.35),inset 0 -20px 50px rgba(0,0,0,.55)}}
+  .orb svg{position:absolute;inset:0;width:100%;height:100%}
+  #fog{transition:filter 1.2s ease,opacity 1.2s ease}
+  #fog polygon{transition:opacity 1.2s ease}
+  .fogspin{animation:spin 26s linear infinite;transform-origin:50% 50%}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #wave{transition:opacity .6s;position:absolute;left:0;right:0;bottom:16%;height:28%;width:100%;opacity:.85}
+  .ring{position:absolute;inset:-14px;border-radius:50%;border:1px solid rgba(201,167,255,.25);animation:ring 6s linear infinite}
+  .ring.r2{inset:-30px;border-color:rgba(255,209,102,.14);animation-duration:9s;animation-direction:reverse;border-style:dashed}
+  @keyframes ring{to{transform:rotate(360deg)}}
+
+  /* 結果の図形 */
+  #reveal{opacity:0}
+  #reveal.on{opacity:1}
+  #reveal .shape{fill:rgba(255,209,102,.12);stroke:var(--gold);stroke-width:3;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(255,209,102,.9))}
+  #reveal .v{fill:#fff;opacity:0;transition:opacity .2s}
+  #reveal .v.on{opacity:1}
+
+  .text{min-height:150px;width:100%;max-width:420px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px}
+  .qno{font-size:13px;letter-spacing:.2em;color:var(--violet);min-height:18px}
+  .msg{font-size:20px;font-weight:700;line-height:1.6;min-height:64px;text-wrap:balance;text-shadow:0 0 18px rgba(201,167,255,.5)}
+  .msg.big{font-size:40px;letter-spacing:.06em;color:var(--gold);text-shadow:0 0 24px rgba(255,209,102,.7)}
+  .note{font-size:14px;color:var(--sub);line-height:1.7;min-height:22px}
+  .caret{display:inline-block;width:2px;height:1em;background:currentColor;vertical-align:-2px;margin-left:2px;animation:blink .8s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  .actions{flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:420px;margin:0 auto;min-height:172px;justify-content:flex-end}
+  .row{display:flex;gap:10px}
+  .ans{flex:1;height:54px;}
+  .actions>.ans{flex:none;width:100%}
+  .ans{border-radius:16px;font-size:18px;border:1px solid rgba(255,255,255,.14)}
+  .ans.yes{background:linear-gradient(180deg,#7b4ff0,#5a2fc7)}
+  .ans.no{background:linear-gradient(180deg,#3a2a6b,#2a1d52)}
+  .ans.idk{height:46px;font-size:15px;background:transparent;color:var(--sub)}
+  .ans.main{background:linear-gradient(180deg,#ffd166,#f29e4c);color:#2a0f63;border:0;box-shadow:0 6px 24px rgba(255,209,102,.35)}
+  .actions.lock .ans{pointer-events:none;opacity:.45}
+  .actions .ans{transition:opacity .25s,transform .12s}
+  .fadein{animation:fadein .45s ease both}
+  @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .pick{height:64px;border-radius:14px;background:var(--card);border:1px solid rgba(255,255,255,.12);color:#fff;font:inherit;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px}
+  .pick svg{width:28px;height:28px}
+  .pick:active{transform:scale(.94);background:var(--card2)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<main>
+  <div class="top">
+    <a class="btn round" id="homeBtn" href="../index.html" aria-label="ホームへ戻る">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+    </a>
+    <div class="title">多角形マインドリーダー</div>
+    <div class="meter" id="meter">シンクロ率<b id="meterVal">0%</b></div>
+  </div>
+
+  <div class="stage">
+    <div class="orb-wrap">
+      <div class="ring"></div><div class="ring r2"></div>
+      <div class="orb" id="orb">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <g id="fog" class="fogspin" style="filter:blur(14px);opacity:0"></g>
+          <g id="reveal"></g>
+        </svg>
+        <canvas id="wave" width="500" height="140"></canvas>
+      </div>
+    </div>
+    <div class="text">
+      <div class="qno" id="qno"></div>
+      <div class="msg" id="msg"></div>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+
+  <div class="actions" id="actions"></div>
+</main>
+
+<script>
+// ===== 拡大防止（iOS） =====
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{const now=Date.now();if(now-lastTouchEnd<=300)e.preventDefault();lastTouchEnd=now;},{passive:false});
+
+// ===== データ =====
+const NS=[3,4,5,6,7,8,9,10];
+const NAMES={3:'三角形',4:'四角形',5:'五角形',6:'六角形',7:'七角形',8:'八角形',9:'九角形',10:'十角形'};
+// 角の数 n だけで答えられるが、何を調べているか分かりにくい質問たち
+const QUESTIONS=[
+  {id:'even', text:'その形の角を、心の中でゆっくり数えてください。……その数は偶数ですか？', f:n=>n%2===0},
+  {id:'gt5',  text:'角の数は、片手の指の数より多いですか？', f:n=>n>5},
+  {id:'week', text:'角の数は、1週間の日数と同じか、それより多いですか？', f:n=>n>=7},
+  {id:'le4',  text:'その形は、角が4つ以下のシンプルな形ですか？', f:n=>n<=4},
+  {id:'mul3', text:'角の数は、3人で同じ数ずつ分けられますか？', f:n=>n%3===0},
+  {id:'prime',text:'角の数は「1とその数でしか割り切れない数」ですか？', f:n=>[3,5,7].includes(n)},
+  {id:'tile', text:'その形の「正多角形」のタイルだけで、床をすき間なく敷きつめられそうですか？', f:n=>[3,4,6].includes(n)},
+  {id:'star', text:'頂点を1つ飛ばしで結んでいくと、一筆書きで星の形が描けそうですか？', f:n=>[5,7,9].includes(n)},
+  {id:'pow2', text:'角の数を2で割り続けると、最後に「1」になりますか？', f:n=>n===4||n===8},
+  {id:'mul5', text:'角の数は、5の倍数ですか？', f:n=>n%5===0},
+  {id:'angle',text:'内側の角度を全部足すと、1000°を超えそうですか？', f:n=>n>=8},
+  {id:'mid',  text:'角の数は、5から7のあいだですか？', f:n=>n>=5&&n<=7},
+];
+const REACT=['……なるほど。','ふむ、見えてきました。','輪郭が少しはっきりしてきた……','いいですね、そのまま思い浮かべていて。','あなたの考えが流れ込んでくる……','……ほう。','もう少しで掴めそうです。','迷いが減ってきましたね。'];
+const LIK=0.93;      // 答えが正しい確率（多少の答え間違いは許容）
+const SURE=0.86;     // これ以上の確信で当てにいく
+const MINQ=4, MAXQ=9;
+
+// ===== 状態 =====
+let w, asked, history, qCount, misses, minQ, maxQ, busy=false;
+const $=id=>document.getElementById(id);
+const actions=$('actions'), msg=$('msg'), note=$('note'), qno=$('qno'), orb=$('orb');
+
+function probs(){const s=NS.reduce((a,n)=>a+w[n],0);const p={};NS.forEach(n=>p[n]=w[n]/s);return p;}
+function best(){const p=probs();return NS.reduce((b,n)=>p[n]>p[b]?n:b,NS[0]);}
+function entropy(arr){const s=arr.reduce((a,b)=>a+b,0);if(s<=0)return 0;return -arr.reduce((h,x)=>x>0?h+(x/s)*Math.log2(x/s):h,0);}
+function pickQuestion(){
+  let scored=[];
+  for(const q of QUESTIONS){
+    if(asked.has(q.id))continue;
+    const ys=NS.map(n=>w[n]*(q.f(n)?LIK:1-LIK)), ns=NS.map(n=>w[n]*(q.f(n)?1-LIK:LIK));
+    const py=ys.reduce((a,b)=>a+b,0), pn=ns.reduce((a,b)=>a+b,0);
+    const e=(py*entropy(ys)+pn*entropy(ns))/(py+pn);
+    scored.push({q,e});
+  }
+  if(!scored.length)return null;
+  scored.sort((a,b)=>a.e-b.e);
+  const top=scored.filter(s=>s.e<=scored[0].e+0.04); // 同じくらい良い質問からランダム
+  return top[Math.floor(Math.random()*top.length)].q;
+}
+function update(q,ans){ // ans: true/false
+  NS.forEach(n=>{w[n]*=(q.f(n)===ans)?LIK:1-LIK;});
+}
+
+// ===== 表示ユーティリティ =====
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let typeToken=0;
+async function typeText(el,text,speed=38){
+  const my=++typeToken;el.innerHTML='';
+  const span=document.createElement('span');const caret=document.createElement('i');caret.className='caret';
+  el.append(span,caret);
+  for(let i=1;i<=text.length;i++){
+    if(my!==typeToken)return;
+    span.textContent=text.slice(0,i);
+    const c=text[i-1];await sleep(c==='…'?90:'。、？'.includes(c)?160:speed);
+  }
+  caret.remove();
+}
+function setButtons(list,lock=false){
+  actions.innerHTML='';actions.classList.toggle('lock',lock);
+  const make=b=>{const el=document.createElement('button');el.type='button';el.className='btn ans '+(b.cls||'');el.textContent=b.label;el.onclick=()=>{if(!busy)b.on();};return el;};
+  list.forEach(item=>{
+    if(Array.isArray(item)){const r=document.createElement('div');r.className='row';item.forEach(b=>r.appendChild(make(b)));actions.appendChild(r);}
+    else actions.appendChild(make(item));
+  });
+  actions.classList.remove('fadein');void actions.offsetWidth;actions.classList.add('fadein');
+}
+function polyPoints(n,r=62,cx=100,cy=100){
+  const off=-Math.PI/2+(n%2===0?Math.PI/n:0);const pts=[];
+  for(let i=0;i<n;i++){const a=off+i*2*Math.PI/n;pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);}
+  return pts;
+}
+const ptsStr=p=>p.map(x=>x[0].toFixed(1)+','+x[1].toFixed(1)).join(' ');
+function miniSvg(n){return `<svg viewBox="0 0 200 200"><polygon points="${ptsStr(polyPoints(n,80))}" fill="none" stroke="#c9a7ff" stroke-width="12" stroke-linejoin="round"/></svg>`;}
+
+// 水晶玉の中にぼんやり浮かぶ形（確信度が上がるほど少しずつ見える）
+function updateFog(){
+  const p=probs();const order=[...NS].sort((a,b)=>p[b]-p[a]);const conf=p[order[0]];
+  const fog=$('fog');
+  fog.innerHTML=order.slice(0,3).map(n=>`<polygon points="${ptsStr(polyPoints(n,58))}" fill="rgba(255,209,102,.5)" stroke="#ffd166" stroke-width="6" opacity="${(p[n]/conf).toFixed(2)}"/>`).join('');
+  const blur=Math.max(5,16-14*conf);
+  fog.style.filter=`blur(${blur.toFixed(1)}px)`;
+  fog.style.opacity=(0.12+0.38*conf).toFixed(2);
+  const m=Math.round(Math.min(99,Math.max(8,(conf-0.125)/(1-0.125)*100)));
+  $('meterVal').textContent=m+'%';
+}
+
+// ===== 画面 =====
+function intro(){
+  typeToken++;
+  $('meter').classList.remove('show');$('reveal').classList.remove('on');$('reveal').innerHTML='';
+  $('fog').style.opacity=0;$('wave').style.opacity='';orb.classList.remove('think');wave.amp=0.35;
+  qno.textContent='';
+  typeText(msg,'三角形から十角形まで。ひとつだけ、多角形を思い浮かべてください。');
+  note.textContent='誰にも言わずに、心の中だけで。';
+  setButtons([{label:'思い浮かべた',cls:'main',on:start}]);
+}
+async function start(){
+  busy=true;w={};NS.forEach(n=>w[n]=1);asked=new Set();history=[];qCount=0;misses=0;minQ=MINQ;maxQ=MAXQ;
+  setButtons([{label:'思い浮かべた',cls:'main',on:()=>{}}],true);
+  orb.classList.add('think');wave.amp=1;
+  qno.textContent='SYNC';note.textContent='';
+  await typeText(msg,'あなたの思考と同期しています……');
+  $('meter').classList.add('show');
+  for(let i=0;i<=12;i++){$('meterVal').textContent=Math.round(i/12*8)+'%';await sleep(110);}
+  note.textContent='その形を、目の前に浮かべたままにしてください。';
+  await sleep(900);
+  orb.classList.remove('think');wave.amp=0.55;
+  busy=false;nextQuestion();
+}
+async function nextQuestion(){
+  const p=probs();const b=best();
+  const q=pickQuestion();
+  if((qCount>=minQ&&p[b]>=SURE)||qCount>=maxQ||!q){return guess();}
+  qCount++;
+  qno.textContent='QUESTION '+qCount;note.textContent='';
+  setButtons([[{label:'はい',cls:'yes',on:()=>answer(q,true)},{label:'いいえ',cls:'no',on:()=>answer(q,false)}],{label:'わからない',cls:'idk',on:()=>answer(q,null)}],true);
+  busy=true;await typeText(msg,q.text,34);busy=false;
+  actions.classList.remove('lock');
+}
+async function answer(q,ans){
+  busy=true;actions.classList.add('lock');
+  asked.add(q.id);
+  if(ans!==null){update(q,ans);history.push({q,ans,no:qCount});}
+  orb.classList.add('think');wave.amp=1.2;
+  note.textContent='';
+  updateFog();
+  const line=ans===null?'……では、別の角度から覗いてみましょう。':REACT[Math.floor(Math.random()*REACT.length)];
+  await typeText(msg,line,40);
+  await sleep(500+Math.random()*500);
+  orb.classList.remove('think');wave.amp=0.55;
+  busy=false;nextQuestion();
+}
+async function guess(){
+  busy=true;const n=best();
+  setButtons([[{label:'当たり',cls:'yes',on:()=>{}},{label:'ちがう',cls:'no',on:()=>{}}]],true);
+  qno.textContent='READING';note.textContent='';
+  orb.classList.add('think');wave.amp=1.6;
+  await typeText(msg,'……見えました。');
+  await sleep(700);
+  $('meterVal').textContent='99%';
+  // 霧を消して、形を一辺ずつ描く
+  $('fog').style.opacity=0;
+  const pts=polyPoints(n,64);const rv=$('reveal');
+  const d='M'+pts.map(p=>p.join(',')).join('L')+'Z';
+  rv.innerHTML=`<path class="shape" d="${d}"/>`+pts.map(p=>`<circle class="v" cx="${p[0]}" cy="${p[1]}" r="4.5"/>`).join('');
+  const path=rv.querySelector('path');const len=path.getTotalLength();
+  path.style.strokeDasharray=len;path.style.strokeDashoffset=len;path.style.fillOpacity=0;
+  rv.classList.add('on');$('wave').style.opacity=0;
+  path.getBoundingClientRect();
+  path.style.transition='stroke-dashoffset 1.6s ease-in-out, fill-opacity .8s ease 1.4s';
+  path.style.strokeDashoffset=0;path.style.fillOpacity=1;
+  const vs=rv.querySelectorAll('.v');
+  vs.forEach((v,i)=>setTimeout(()=>v.classList.add('on'),i*(1600/n)));
+  orb.classList.remove('think');wave.amp=0.4;
+  qno.textContent='あなたが思い浮かべたのは';
+  msg.classList.add('big');msg.textContent='';
+  await sleep(1500);
+  msg.textContent=NAMES[n];
+  note.textContent=`角が${n}つの形ですね？`;
+  busy=false;
+  setButtons([[{label:'当たり！',cls:'main',on:()=>hit(n)},{label:'ちがう',cls:'no',on:()=>miss(n)}]]);
+}
+function clearBig(){msg.classList.remove('big');}
+async function hit(n){
+  busy=true;clearBig();qno.textContent='READ COMPLETE';
+  setButtons([],true);
+  await typeText(msg,`やはり、${NAMES[n]}。`);
+  note.textContent=`${qCount}つの質問で、あなたの心を読み取りました。`;
+  busy=false;
+  setButtons([{label:'もう一度 読んでもらう',cls:'main',on:intro}]);
+}
+async function miss(n){
+  busy=true;clearBig();misses++;note.textContent='';
+  w[n]=0;
+  $('reveal').classList.remove('on');$('wave').style.opacity='';
+  const remain=NS.filter(x=>w[x]>0).length;
+  const canGo=misses<2&&remain>1&&QUESTIONS.some(q=>!asked.has(q.id));
+  setButtons([],true);
+  if(canGo){
+    qno.textContent='RETRY';
+    await typeText(msg,'くっ……雑念が混ざったようです。もう少しだけ、読ませてください。');
+    await sleep(800);
+    updateFog();
+    minQ=qCount+1;maxQ=qCount+3; // 最低1問は追加で質問してから当て直す
+    busy=false;
+    nextQuestion();
+  }else{
+    qno.textContent='';
+    await typeText(msg,'……降参です。本当は何角形でしたか？');
+    busy=false;
+    actions.innerHTML='';actions.classList.remove('lock');
+    const g=document.createElement('div');g.className='grid fadein';
+    NS.forEach(x=>{const b=document.createElement('button');b.type='button';b.className='pick';b.innerHTML=miniSvg(x)+NAMES[x];b.onclick=()=>told(x);g.appendChild(b);});
+    actions.appendChild(g);
+  }
+}
+async function told(n){
+  busy=true;setButtons([],true);
+  const wrong=history.filter(h=>h.q.f(n)!==h.ans);
+  await typeText(msg,`${NAMES[n]}……！なるほど。`);
+  note.textContent=wrong.length
+    ? `質問${wrong.map(h=>h.no).join('・')}の答えに、強い雑念が混ざっていたようです。`
+    : '次こそは見抜いてみせます。';
+  busy=false;
+  setButtons([{label:'もう一度 挑戦する',cls:'main',on:intro}]);
+}
+
+// ===== 脳波の線 =====
+const wave={amp:.35,t:0};
+(function(){
+  const c=$('wave'),x=c.getContext('2d');
+  function draw(){
+    wave.t+=0.035;x.clearRect(0,0,c.width,c.height);
+    const cols=['rgba(255,209,102,.9)','rgba(255,122,217,.7)','rgba(201,167,255,.6)'];
+    cols.forEach((col,k)=>{
+      x.beginPath();x.strokeStyle=col;x.lineWidth=k?2:3;
+      for(let i=0;i<=c.width;i+=4){
+        const u=i/c.width;const env=Math.sin(Math.PI*u);
+        const y=c.height/2+env*wave.amp*(
+          Math.sin(u*18+wave.t*(3+k))*18+Math.sin(u*41-wave.t*5+k)*8+Math.sin(u*7+wave.t*1.3)*10);
+        i?x.lineTo(i,y):x.moveTo(i,y);
+      }
+      x.stroke();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ===== 星空 =====
+(function(){
+  const c=$('stars'),x=c.getContext('2d');let st=[];
+  function resize(){const d=Math.min(2,devicePixelRatio||1);c.width=innerWidth*d;c.height=innerHeight*d;
+    st=Array.from({length:70},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:(Math.random()*1.4+.3)*d,p:Math.random()*6}));}
+  function draw(t){x.clearRect(0,0,c.width,c.height);
+    st.forEach(s=>{x.globalAlpha=.25+.55*(.5+.5*Math.sin(t/900+s.p));x.fillStyle='#fff';x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();});
+    requestAnimationFrame(draw);}
+  addEventListener('resize',resize);resize();requestAnimationFrame(draw);
+})();
+
+intro();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

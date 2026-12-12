@@ -1,0 +1,15 @@
+{
+  "name": "多角形マインドリーダー",
+  "short_name": "多角形よみ",
+  "start_url": "polygon-mind-reader.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#140734",
+  "background_color": "#0d0526",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
