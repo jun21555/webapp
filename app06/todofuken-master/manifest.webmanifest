@@ -1,0 +1,17 @@
+{
+  "name": "都道府県マスター",
+  "short_name": "都道府県",
+  "description": "地図クイズ・場所あて・県庁所在地クイズで47都道府県をおぼえよう",
+  "start_url": "todofuken-master.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "ja",
+  "theme_color": "#eaf5fd",
+  "background_color": "#eaf5fd",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

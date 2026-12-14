@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>都道府県マスター</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="都道府県">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eaf5fd">
+<style>
+  :root{
+    --sea:#d4ebfb; --sea-deep:#a9d2f0; --land:#f4ecd9; --line:#ffffff;
+    --ink:#1f2b3d; --sub:#5d6b80; --card:#ffffff; --bg:#eaf5fd;
+    --blue:#2a74d8; --blue-d:#1d4fb5; --red:#ef3b3b; --green:#1fb56b; --green-l:#d8f5e6; --red-l:#fde0e0;
+    --hokuto:#8fcaf4; --kanto:#f7a9b0; --chubu:#a9de93; --kinki:#ffcf73; --chushi:#c4b0f2; --kyuoki:#ffb184;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;touch-action:pan-x pan-y;overscroll-behavior:none}
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    color:var(--ink);background:var(--bg);
+    -webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;
+  }
+  button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+  .app{height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;position:relative}
+
+  /* ---- ヘッダー ---- */
+  header.top{
+    flex:none;display:flex;align-items:center;gap:8px;
+    padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 12px) 6px calc(env(safe-area-inset-left) + 12px);
+    min-height:calc(env(safe-area-inset-top) + 58px);
+  }
+  .home-btn,.icon-btn{
+    flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(29,79,181,.15);text-decoration:none;color:var(--blue-d);
+    transition:transform .12s;
+  }
+  .home-btn:active,.icon-btn:active{transform:scale(.88)}
+  .home-btn svg,.icon-btn svg{width:22px;height:22px}
+  .top h1{flex:1;margin:0;font-size:19px;text-align:center;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .spacer{width:44px;flex:none}
+
+  main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:0 calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 14px)}
+  .screen{display:none}
+  .screen.on{display:block}
+  #quiz.on,#study.on{display:flex;flex-direction:column;min-height:100%}
+
+  /* ---- 地図 ---- */
+  .map{position:relative;background:linear-gradient(180deg,#dff1fd,#c8e5fa);border-radius:22px;overflow:hidden;
+    box-shadow:inset 0 0 0 1px rgba(42,116,216,.1)}
+  .map svg{display:block;width:100%;height:100%}
+  .map path{fill:var(--land);stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke;stroke-linejoin:round;
+    transition:fill .25s;cursor:pointer}
+  .map .inset-frame{fill:rgba(255,255,255,.35);stroke:#7fb2d8;stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+  .map text{font-family:inherit;fill:#2b3a52;text-anchor:middle;dominant-baseline:central;pointer-events:none;
+    paint-order:stroke;stroke:rgba(255,255,255,.9);stroke-linejoin:round;font-weight:700}
+  .map .inset-label{fill:#5a86ab;stroke:none;font-weight:400}
+  .map .g-hokuto{fill:var(--hokuto)} .map .g-kanto{fill:var(--kanto)} .map .g-chubu{fill:var(--chubu)}
+  .map .g-kinki{fill:var(--kinki)} .map .g-chushi{fill:var(--chushi)} .map .g-kyuoki{fill:var(--kyuoki)}
+  .map path.dim{fill:#e9e3d3}
+  .map path.done{fill:#f0ca4d}
+  .map path.target{fill:var(--red);animation:blink .9s ease-in-out infinite alternate}
+  .map path.ok{fill:var(--green);animation:none}
+  .map path.ng{fill:#7a8597}
+  .map path.sel{fill:var(--blue)}
+  @keyframes blink{from{fill:var(--red)}to{fill:#ff9b9b}}
+  .map-tag{position:absolute;left:12px;top:10px;background:rgba(255,255,255,.88);border-radius:999px;padding:5px 11px;font-size:13px;color:var(--sub);pointer-events:none}
+
+  /* ---- ホーム ---- */
+  .hero{background:var(--card);border-radius:26px;padding:14px;box-shadow:0 6px 20px rgba(29,79,181,.08)}
+  .hero .map{height:250px}
+  .meter{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .meter b{font-size:15px;white-space:nowrap}
+  .meter .bar{flex:1;height:12px;border-radius:999px;background:#e7eef7;overflow:hidden}
+  .meter .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f6c445,#f39b2b);border-radius:999px;transition:width .6s}
+  .legend{font-size:12px;color:var(--sub);margin-top:6px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#f0ca4d;vertical-align:-1px;margin-right:4px}
+  h2{font-size:15px;margin:22px 4px 10px;color:var(--sub);font-weight:700}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{min-height:44px;padding:0 15px;border-radius:999px;background:#fff;font-size:15px;
+    box-shadow:0 1px 4px rgba(29,79,181,.1);display:inline-flex;align-items:center;gap:6px;transition:transform .12s}
+  .chip:active{transform:scale(.94)}
+  .chip.on{background:var(--blue);color:#fff;box-shadow:0 3px 10px rgba(42,116,216,.35)}
+  .chip .dot{width:10px;height:10px;border-radius:50%}
+  .chip.on .dot{box-shadow:0 0 0 2px #fff}
+  .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px 6px}
+  .chips.scroll::-webkit-scrollbar{display:none}
+  .chips.scroll .chip{flex:none}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .mode{background:#fff;border-radius:22px;padding:16px 14px;text-align:left;min-height:128px;
+    box-shadow:0 4px 14px rgba(29,79,181,.08);display:flex;flex-direction:column;gap:6px;transition:transform .12s}
+  .mode:active{transform:scale(.95)}
+  .mode .ic{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:22px}
+  .mode b{font-size:16px}
+  .mode small{font-size:12px;color:var(--sub);line-height:1.45}
+  .foot{margin:26px 4px 4px;font-size:11px;color:#8a97a9;line-height:1.7;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .foot a{color:inherit}
+  .link-btn{min-height:44px;padding:0 6px;font-size:12px;color:#8a97a9;text-decoration:underline;flex:none}
+
+  /* ---- クイズ ---- */
+  .qhead{display:flex;align-items:center;gap:10px;margin:2px 2px 10px}
+  .qhead .bar{flex:1;height:10px;border-radius:999px;background:#d9e7f6;overflow:hidden}
+  .qhead .bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:999px;transition:width .35s}
+  .qhead span{font-size:14px;color:var(--sub);white-space:nowrap}
+  #quiz .map{flex:1;min-height:230px}
+  .prompt{text-align:center;margin:14px 0 12px;min-height:62px}
+  .prompt .kana{font-size:12px;color:var(--sub);letter-spacing:.08em;min-height:16px}
+  .prompt .q{font-size:22px;font-weight:700;line-height:1.35}
+  .prompt .q em{font-style:normal;color:var(--red)}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .choice{min-height:60px;border-radius:18px;background:#fff;font-size:19px;font-weight:700;
+    box-shadow:0 3px 0 #cfdcec,0 4px 12px rgba(29,79,181,.06);padding:6px 8px;line-height:1.2;transition:transform .1s,background .2s}
+  .choice small{display:block;font-size:10px;font-weight:400;color:var(--sub);margin-top:3px;letter-spacing:.05em}
+  .choice:active{transform:translateY(2px)}
+  .choice.ok{background:var(--green);color:#fff;box-shadow:0 3px 0 #168a51}
+  .choice.ok small,.choice.ng small{color:rgba(255,255,255,.85)}
+  .choice.ng{background:#8d97a6;color:#fff;box-shadow:0 3px 0 #6c7584}
+  .choice:disabled{cursor:default}
+  .tap-hint{text-align:center;font-size:14px;color:var(--sub);padding:12px 0 6px;min-height:66px}
+  .feedback{position:fixed;left:0;right:0;bottom:0;z-index:20;transform:translateY(110%);transition:transform .28s cubic-bezier(.2,.9,.3,1.1);
+    padding:16px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px);
+    border-radius:26px 26px 0 0;background:#fff;box-shadow:0 -6px 24px rgba(0,0,0,.12);max-width:520px;margin:0 auto}
+  .feedback.on{transform:none}
+  .feedback.good{background:var(--green-l)} .feedback.bad{background:var(--red-l)}
+  .feedback .row{display:flex;align-items:center;gap:12px}
+  .feedback .mark{font-size:34px;flex:none;width:48px;text-align:center}
+  .feedback .msg{flex:1;font-size:15px;line-height:1.5}
+  .feedback .msg b{font-size:18px;display:block}
+  .primary{min-height:52px;border-radius:16px;background:var(--blue);color:#fff;font-size:17px;font-weight:700;padding:0 22px;
+    box-shadow:0 3px 0 var(--blue-d);transition:transform .1s}
+  .primary:active{transform:translateY(2px)}
+  .secondary{min-height:52px;border-radius:16px;background:#fff;color:var(--blue-d);font-size:16px;font-weight:700;padding:0 18px;box-shadow:0 3px 0 #cfdcec}
+  .feedback .primary{width:100%;margin-top:12px}
+
+  /* ---- 結果 ---- */
+  .result{text-align:center;padding-top:10px}
+  .score{font-size:64px;font-weight:800;color:var(--blue-d);line-height:1}
+  .score small{font-size:22px;color:var(--sub)}
+  .stars{font-size:34px;letter-spacing:4px;margin:10px 0 2px}
+  .comment{font-size:16px;margin:6px 0 18px}
+  .miss{background:#fff;border-radius:20px;text-align:left;padding:6px 16px;margin-bottom:16px;box-shadow:0 4px 14px rgba(29,79,181,.06)}
+  .miss h3{font-size:14px;color:var(--sub);margin:10px 0 4px}
+  .miss li{list-style:none;padding:10px 0;border-top:1px solid #edf1f6;display:flex;justify-content:space-between;gap:10px;font-size:15px}
+  .miss li:first-child{border-top:0}
+  .miss ul{padding:0;margin:0}
+  .miss .cap{color:var(--sub);font-size:13px}
+  .btns{display:flex;flex-direction:column;gap:10px}
+
+  /* ---- 学習 ---- */
+  #study .map{height:min(48dvh,420px);flex:none}
+  .info{background:#fff;border-radius:22px;padding:14px 16px;margin-top:12px;box-shadow:0 4px 14px rgba(29,79,181,.08);min-height:92px}
+  .info .nm{font-size:24px;font-weight:800}
+  .info .kn{font-size:12px;color:var(--sub);letter-spacing:.06em}
+  .info .cp{margin-top:6px;font-size:15px}
+  .info .cp b{font-size:17px}
+  .info .rec{font-size:12px;color:var(--sub);margin-top:4px}
+  .info.empty{display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:14px}
+  .plist{margin:12px 0 0;padding:0;background:#fff;border-radius:22px;box-shadow:0 4px 14px rgba(29,79,181,.06);overflow:hidden}
+  .plist button{width:100%;min-height:50px;display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid #edf1f6;text-align:left}
+  .plist button:first-child{border-top:0}
+  .plist button.sel{background:#eaf2fd}
+  .plist .n{font-weight:700;font-size:16px;flex:1}
+  .plist .c{font-size:13px;color:var(--sub)}
+  .plist .st{width:20px;text-align:center;font-size:14px}
+  .toggle-row{display:flex;justify-content:flex-end;margin:8px 0 0}
+  .toggle-row .chip{min-height:40px;font-size:13px}
+
+  .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 70px);transform:translate(-50%,-20px);opacity:0;
+    background:rgba(31,43,61,.9);color:#fff;font-size:14px;padding:10px 16px;border-radius:999px;transition:.25s;pointer-events:none;z-index:30}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="home-btn" href="../index.html" aria-label="ホームへ戻る">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
+    </a>
+    <h1 id="title">都道府県マスター</h1>
+    <button class="icon-btn" id="backBtn" aria-label="メニューへ戻る" style="visibility:hidden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </header>
+
+  <main id="main">
+    <!-- メニュー -->
+    <section class="screen on" id="menu">
+      <div class="hero">
+        <div class="map" id="heroMap"></div>
+        <div class="meter"><b id="masterText">おぼえた 0 / 47</b><div class="bar"><i id="masterBar"></i></div></div>
+        <div class="legend"><i></i>2回つづけて正解した都道府県が黄色になるよ</div>
+      </div>
+
+      <h2>どこを練習する？</h2>
+      <div class="chips" id="areaChips"></div>
+
+      <h2>問題の数</h2>
+      <div class="chips" id="countChips"></div>
+
+      <h2>あそびかた</h2>
+      <div class="modes">
+        <button class="mode" data-mode="map">
+          <span class="ic" style="background:#fde3e3">🗾</span><b>地図クイズ</b><small>赤く光った県の名前を4つからえらぶ</small>
+        </button>
+        <button class="mode" data-mode="tap">
+          <span class="ic" style="background:#e1efff">👆</span><b>場所あて</b><small>県の名前を見て、地図をタップ</small>
+        </button>
+        <button class="mode" data-mode="capital">
+          <span class="ic" style="background:#fff1d6">🏯</span><b>県庁所在地</b><small>県庁がある市を4つからえらぶ</small>
+        </button>
+        <button class="mode" data-mode="study">
+          <span class="ic" style="background:#e2f6e8">📖</span><b>地図で学習</b><small>地図をタップして名前と県庁所在地を見る</small>
+        </button>
+      </div>
+
+      <div class="foot">
+        <span>地図: <a href="https://mapsvg.com/maps/japan">MapSVG</a> / @svg-maps/japan（CC BY 4.0）をもとに作成</span>
+        <button class="link-btn" id="resetBtn">記録をリセット</button>
+      </div>
+    </section>
+
+    <!-- クイズ -->
+    <section class="screen" id="quiz">
+      <div class="qhead"><span id="qNum">1 / 10</span><div class="bar"><i id="qBar"></i></div><span id="qScore">⭕ 0</span></div>
+      <div class="map" id="quizMap"><span class="map-tag" id="quizTag"></span></div>
+      <div class="prompt"><div class="kana" id="qKana"></div><div class="q" id="qText"></div></div>
+      <div class="choices" id="choices"></div>
+      <div class="tap-hint" id="tapHint" hidden>地図の中から さがしてタップしてね</div>
+    </section>
+
+    <!-- 結果 -->
+    <section class="screen" id="result">
+      <div class="result">
+        <div class="stars" id="rStars"></div>
+        <div class="score" id="rScore"></div>
+        <div class="comment" id="rComment"></div>
+        <div class="miss" id="rMiss"></div>
+        <div class="btns">
+          <button class="primary" id="retryMiss">まちがえた問題をもう一度</button>
+          <button class="primary" id="retryAll">もう一度ちょうせん</button>
+          <button class="secondary" id="toMenu">メニューへ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 学習 -->
+    <section class="screen" id="study">
+      <div class="chips scroll" id="studyChips"></div>
+      <div class="map" id="studyMap"></div>
+      <div class="toggle-row"><button class="chip" id="labelToggle">名前を表示</button></div>
+      <div class="info empty" id="info">地図か下のリストをタップしてね</div>
+      <div class="plist" id="plist"></div>
+    </section>
+  </main>
+
+  <div class="feedback" id="feedback">
+    <div class="row"><div class="mark" id="fbMark"></div><div class="msg" id="fbMsg"></div></div>
+    <button class="primary" id="nextBtn">つぎへ</button>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="japan-map.js"></script>
+<script>
+'use strict';
+/* ===== 拡大防止（iOS） ===== */
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouchEnd<=300)e.preventDefault();lastTouchEnd=n;},{passive:false});
+
+/* ===== データ ===== */
+// [id, 名前, よみ, 県庁所在地, よみ, 地方グループ, ラベル位置x, y]
+const RAW=[
+ ['hokkaido','北海道','ほっかいどう','札幌市','さっぽろし','hokuto',374,56],
+ ['aomori','青森県','あおもりけん','青森市','あおもりし','hokuto',338,127],
+ ['iwate','岩手県','いわてけん','盛岡市','もりおかし','hokuto',349,158],
+ ['miyagi','宮城県','みやぎけん','仙台市','せんだいし','hokuto',340,190],
+ ['akita','秋田県','あきたけん','秋田市','あきたし','hokuto',329,156],
+ ['yamagata','山形県','やまがたけん','山形市','やまがたし','hokuto',323,188],
+ ['fukushima','福島県','ふくしまけん','福島市','ふくしまし','hokuto',324,213],
+ ['ibaraki','茨城県','いばらきけん','水戸市','みとし','kanto',328,240],
+ ['tochigi','栃木県','とちぎけん','宇都宮市','うつのみやし','kanto',318,231],
+ ['gunma','群馬県','ぐんまけん','前橋市','まえばしし','kanto',303,234],
+ ['saitama','埼玉県','さいたまけん','さいたま市','さいたまし','kanto',309,247],
+ ['chiba','千葉県','ちばけん','千葉市','ちばし','kanto',329,262],
+ ['tokyo','東京都','とうきょうと','東京（新宿区）','とうきょう（しんじゅくく）','kanto',309,254],
+ ['kanagawa','神奈川県','かながわけん','横浜市','よこはまし','kanto',308,263],
+ ['niigata','新潟県','にいがたけん','新潟市','にいがたし','chubu',295,212],
+ ['toyama','富山県','とやまけん','富山市','とやまし','chubu',268,233],
+ ['ishikawa','石川県','いしかわけん','金沢市','かなざわし','chubu',255,237],
+ ['fukui','福井県','ふくいけん','福井市','ふくいし','chubu',248,250],
+ ['yamanashi','山梨県','やまなしけん','甲府市','こうふし','chubu',296,258],
+ ['nagano','長野県','ながのけん','長野市','ながのし','chubu',284,246],
+ ['gifu','岐阜県','ぎふけん','岐阜市','ぎふし','chubu',263,253],
+ ['shizuoka','静岡県','しずおかけん','静岡市','しずおかし','chubu',289,269],
+ ['aichi','愛知県','あいちけん','名古屋市','なごやし','chubu',268,272],
+ ['mie','三重県','みえけん','津市','つし','kinki',250,286],
+ ['shiga','滋賀県','しがけん','大津市','おおつし','kinki',246,265],
+ ['kyoto','京都府','きょうとふ','京都市','きょうとし','kinki',232,264],
+ ['osaka','大阪府','おおさかふ','大阪市','おおさかし','kinki',232,280],
+ ['hyogo','兵庫県','ひょうごけん','神戸市','こうべし','kinki',220,268],
+ ['nara','奈良県','ならけん','奈良市','ならし','kinki',241,289],
+ ['wakayama','和歌山県','わかやまけん','和歌山市','わかやまし','kinki',234,299],
+ ['tottori','鳥取県','とっとりけん','鳥取市','とっとりし','chushi',200,263],
+ ['shimane','島根県','しまねけん','松江市','まつえし','chushi',168,273],
+ ['okayama','岡山県','おかやまけん','岡山市','おかやまし','chushi',201,275],
+ ['hiroshima','広島県','ひろしまけん','広島市','ひろしまし','chushi',179,281],
+ ['yamaguchi','山口県','やまぐちけん','山口市','やまぐちし','chushi',157,290],
+ ['tokushima','徳島県','とくしまけん','徳島市','とくしまし','chushi',208,298],
+ ['kagawa','香川県','かがわけん','高松市','たかまつし','chushi',204,290],
+ ['ehime','愛媛県','えひめけん','松山市','まつやまし','chushi',186,309],
+ ['kochi','高知県','こうちけん','高知市','こうちし','chushi',193,313],
+ ['fukuoka','福岡県','ふくおかけん','福岡市','ふくおかし','kyuoki',138,307],
+ ['saga','佐賀県','さがけん','佐賀市','さがし','kyuoki',127,309],
+ ['nagasaki','長崎県','ながさきけん','長崎市','ながさきし','kyuoki',118,312],
+ ['kumamoto','熊本県','くまもとけん','熊本市','くまもとし','kyuoki',139,328],
+ ['oita','大分県','おおいたけん','大分市','おおいたし','kyuoki',155,314],
+ ['miyazaki','宮崎県','みやざきけん','宮崎市','みやざきし','kyuoki',151,340],
+ ['kagoshima','鹿児島県','かごしまけん','鹿児島市','かごしまし','kyuoki',133,354],
+ ['okinawa','沖縄県','おきなわけん','那覇市','なはし','kyuoki',215,372],
+];
+const PREFS=RAW.map(r=>({id:r[0],name:r[1],kana:r[2],cap:r[3],capKana:r[4],g:r[5],lx:r[6],ly:r[7],
+  short:r[1]==='北海道'?'北海道':r[1].slice(0,-1)}));
+const BY_ID=Object.fromEntries(PREFS.map(p=>[p.id,p]));
+const GROUPS=[
+  {id:'all',name:'全国',color:'#2a74d8'},
+  {id:'hokuto',name:'北海道・東北',color:'var(--hokuto)'},
+  {id:'kanto',name:'関東',color:'var(--kanto)'},
+  {id:'chubu',name:'中部',color:'var(--chubu)'},
+  {id:'kinki',name:'近畿',color:'var(--kinki)'},
+  {id:'chushi',name:'中国・四国',color:'var(--chushi)'},
+  {id:'kyuoki',name:'九州・沖縄',color:'var(--kyuoki)'},
+];
+const GNAME=Object.fromEntries(GROUPS.map(g=>[g.id,g.name]));
+// 地図で表示する範囲 [x, y, 幅, 高さ]
+const VIEWS={all:[90,-6,355,426],hokuto:[300,-6,145,240],kanto:[285,214,60,70],chubu:[228,180,98,107],
+  kinki:[204,248,63,66],chushi:[136,205,87,126],kyuoki:[93,274,182,145]};
+// 沖縄は四国の南に枠つきで表示（元の位置 x0〜126, y421〜515 を縮小して移動）
+const OKI_TF='translate(165 335) scale(0.79) translate(0 -421)';
+
+/* ===== 記録 ===== */
+const KEY='todofuken-master-v1';
+let rec={};
+try{rec=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(_){rec={};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(rec));}catch(_){}}
+function mark(id,ok){
+  const r=rec[id]||(rec[id]={ok:0,ng:0,st:0});
+  if(ok){r.ok++;r.st++;}else{r.ng++;r.st=0;}
+  save();
+}
+const mastered=id=>(rec[id]&&rec[id].st>=2);
+
+/* ===== 地図部品 ===== */
+const NS='http://www.w3.org/2000/svg';
+function makeMap(host,{onTap}={}){
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+  const gLand=document.createElementNS(NS,'g');
+  const frame=document.createElementNS(NS,'rect');
+  Object.entries({x:160,y:330,width:110,height:84,rx:4,class:'inset-frame'}).forEach(([k,v])=>frame.setAttribute(k,v));
+  svg.appendChild(frame);
+  const insetLabel=document.createElementNS(NS,'text');
+  insetLabel.setAttribute('class','inset-label');insetLabel.setAttribute('x',167);insetLabel.setAttribute('y',338);
+  insetLabel.setAttribute('font-size',5);insetLabel.style.textAnchor='start';insetLabel.textContent='沖縄';
+  svg.appendChild(insetLabel);
+  const paths={};
+  PREFS.forEach(p=>{
+    const el=document.createElementNS(NS,'path');
+    el.setAttribute('d',JAPAN_PATHS[p.id]);el.dataset.id=p.id;
+    if(p.id==='okinawa'){const g=document.createElementNS(NS,'g');g.setAttribute('transform',OKI_TF);g.appendChild(el);gLand.appendChild(g);}
+    else gLand.appendChild(el);
+    paths[p.id]=el;
+  });
+  svg.appendChild(gLand);
+  const gLab=document.createElementNS(NS,'g');svg.appendChild(gLab);
+  host.appendChild(svg);
+  if(onTap) svg.addEventListener('click',e=>{const id=e.target&&e.target.dataset&&e.target.dataset.id;if(id)onTap(id);});
+
+  let vb=VIEWS.all.slice(),anim=0,labelIds=null;
+  svg.setAttribute('viewBox',vb.join(' '));
+  function pxPerUnit(){
+    const w=host.clientWidth||300,h=host.clientHeight||300;
+    return Math.min(w/vb[2],h/vb[3]);
+  }
+  function drawLabels(){
+    gLab.textContent='';
+    insetLabel.setAttribute('font-size',(11/pxPerUnit()).toFixed(2));
+    if(!labelIds)return;
+    const fs=12/pxPerUnit();
+    labelIds.forEach(id=>{
+      const p=BY_ID[id];const t=document.createElementNS(NS,'text');
+      t.setAttribute('x',p.lx);t.setAttribute('y',p.ly);t.setAttribute('font-size',fs.toFixed(2));
+      t.setAttribute('stroke-width',(fs*0.28).toFixed(2));t.textContent=p.short;gLab.appendChild(t);
+    });
+  }
+  function setView(key,animate=true){
+    const to=VIEWS[key]||VIEWS.all;cancelAnimationFrame(anim);
+    if(!animate){vb=to.slice();svg.setAttribute('viewBox',vb.join(' '));drawLabels();return;}
+    const from=vb.slice(),t0=performance.now(),D=420;
+    const step=now=>{
+      let k=Math.min(1,(now-t0)/D);k=1-Math.pow(1-k,3);
+      vb=from.map((v,i)=>v+(to[i]-v)*k);svg.setAttribute('viewBox',vb.join(' '));
+      if(k<1)anim=requestAnimationFrame(step);else drawLabels();
+    };
+    gLab.textContent='';anim=requestAnimationFrame(step);
+  }
+  function paint(fn){PREFS.forEach(p=>{paths[p.id].setAttribute('class',fn(p)||'');});}
+  function setLabels(ids){labelIds=ids;drawLabels();}
+  return {svg,paths,setView,paint,setLabels,redraw:drawLabels};
+}
+
+/* ===== 画面共通 ===== */
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+let state={area:'all',count:10};
+try{Object.assign(state,JSON.parse(localStorage.getItem(KEY+'-ui')||'{}'));}catch(_){}
+function saveUI(){try{localStorage.setItem(KEY+'-ui',JSON.stringify({area:state.area,count:state.count}));}catch(_){}}
+
+function show(name,title){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===name));
+  $('title').textContent=title||'都道府県マスター';
+  $('backBtn').style.visibility=name==='menu'?'hidden':'visible';
+  $('main').scrollTop=0;
+  hideFeedback();
+}
+$('backBtn').addEventListener('click',()=>{goMenu();});
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1600);}
+
+/* ===== メニュー ===== */
+const heroMap=makeMap($('heroMap'));
+function renderMenu(){
+  const n=PREFS.filter(p=>mastered(p.id)).length;
+  $('masterText').textContent=`おぼえた ${n} / 47`;
+  $('masterBar').style.width=(n/47*100)+'%';
+  heroMap.paint(p=>mastered(p.id)?'done':(state.area==='all'||p.g===state.area?'':'dim'));
+  heroMap.setView('all',false);
+  $('areaChips').innerHTML=GROUPS.map(g=>`<button class="chip${state.area===g.id?' on':''}" data-area="${g.id}"><span class="dot" style="background:${g.color}"></span>${g.name}</button>`).join('');
+  const total=poolFor(state.area).length;
+  $('countChips').innerHTML=[[10,'10問'],[0,`ぜんぶ（${total}問）`]].map(([c,l])=>`<button class="chip${state.count===c?' on':''}" data-count="${c}">${l}</button>`).join('');
+}
+$('areaChips').addEventListener('click',e=>{const b=e.target.closest('[data-area]');if(!b)return;state.area=b.dataset.area;saveUI();renderMenu();});
+$('countChips').addEventListener('click',e=>{const b=e.target.closest('[data-count]');if(!b)return;state.count=+b.dataset.count;saveUI();renderMenu();});
+document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{
+  const m=b.dataset.mode;
+  if(m==='study')openStudy(state.area);else startQuiz(m);
+}));
+$('resetBtn').addEventListener('click',()=>{
+  if(confirm('おぼえた記録をすべて消しますか？')){rec={};save();renderMenu();toast('記録をリセットしました');}
+});
+function goMenu(){show('menu');renderMenu();}
+const poolFor=area=>PREFS.filter(p=>area==='all'||p.g===area);
+
+/* ===== クイズ ===== */
+const MODE_TITLE={map:'地図クイズ',tap:'場所あて',capital:'県庁所在地クイズ'};
+let Q=null;
+const quizMap=makeMap($('quizMap'),{onTap:id=>onMapTap(id)});
+
+function startQuiz(mode,list){
+  const pool=list||shuffle(poolFor(state.area)).slice(0,state.count||99);
+  Q={mode,list:pool,i:0,score:0,miss:[],answered:false,area:state.area};
+  show('quiz',MODE_TITLE[mode]);
+  $('choices').hidden=mode==='tap';$('tapHint').hidden=mode!=='tap';
+  quizMap.setView('all',false);
+  requestAnimationFrame(()=>askQuestion());
+}
+function askQuestion(){
+  const p=Q.list[Q.i];Q.answered=false;
+  $('qNum').textContent=`${Q.i+1} / ${Q.list.length}`;
+  $('qBar').style.width=(Q.i/Q.list.length*100)+'%';
+  $('qScore').textContent=`⭕ ${Q.score}`;
+  $('quizTag').textContent=GNAME[p.g]+'地方';
+  quizMap.setView(p.g);quizMap.setLabels(null);
+  if(Q.mode==='tap'){
+    quizMap.paint(q=>q.g===p.g?'':'dim');
+    $('qKana').textContent=p.kana;$('qText').innerHTML=`<em>${p.name}</em> はどこ？`;
+    $('tapHint').textContent='地図の中から さがしてタップしてね';
+  }else{
+    quizMap.paint(q=>q.id===p.id?'target':(q.g===p.g?'':'dim'));
+    const others=shuffle(PREFS.filter(q=>q.g===p.g&&q.id!==p.id)).slice(0,3);
+    const opts=shuffle([p,...others]);
+    if(Q.mode==='map'){
+      $('qKana').textContent='';$('qText').innerHTML='<em>赤く光っている</em>のは どこ？';
+      $('choices').innerHTML=opts.map(o=>`<button class="choice" data-id="${o.id}">${o.name}<small>${o.kana}</small></button>`).join('');
+    }else{
+      $('qKana').textContent=p.kana;$('qText').innerHTML=`<em>${p.name}</em>の県庁所在地は？`;
+      if(p.id==='tokyo')$('qText').innerHTML='<em>東京都</em>の都庁所在地は？';
+      $('choices').innerHTML=opts.map(o=>`<button class="choice" data-id="${o.id}">${o.cap}<small>${o.capKana}</small></button>`).join('');
+    }
+  }
+}
+$('choices').addEventListener('click',e=>{
+  const b=e.target.closest('.choice');if(!b||Q.answered)return;
+  const p=Q.list[Q.i],ok=b.dataset.id===p.id;
+  document.querySelectorAll('.choice').forEach(c=>{c.disabled=true;if(c.dataset.id===p.id)c.classList.add('ok');});
+  if(!ok)b.classList.add('ng');
+  quizMap.paths[p.id].setAttribute('class','ok');
+  if(!ok&&Q.mode==='map')quizMap.paths[b.dataset.id].setAttribute('class','ng');
+  answer(ok,ok?null:BY_ID[b.dataset.id]);
+});
+function onMapTap(id){
+  if(!Q||Q.mode!=='tap'||Q.answered)return;
+  const p=Q.list[Q.i],ok=id===p.id;
+  quizMap.paths[p.id].setAttribute('class','ok');
+  if(!ok)quizMap.paths[id].setAttribute('class','ng');
+  quizMap.setLabels(ok?[p.id]:[p.id,id]);
+  answer(ok,ok?null:BY_ID[id]);
+}
+function answer(ok,wrong){
+  const p=Q.list[Q.i];Q.answered=true;mark(p.id,ok);
+  if(ok)Q.score++;else Q.miss.push({p,wrong});
+  $('qScore').textContent=`⭕ ${Q.score}`;
+  const capLine=p.id==='tokyo'?'都庁所在地：東京（新宿区）':`県庁所在地：${p.cap}`;
+  let msg;
+  if(ok){msg=`<b>せいかい！</b>${p.name}（${capLine}）`;}
+  else if(Q.mode==='tap'){msg=`<b>ざんねん…</b>そこは${wrong.name}。${p.name}は<span style="color:var(--green);font-weight:700">緑</span>のところだよ`;}
+  else if(Q.mode==='capital'){msg=`<b>ざんねん…</b>${p.name}の${p.id==='tokyo'?'都庁':'県庁'}所在地は <b style="display:inline;font-size:16px">${p.cap}</b>`;}
+  else{msg=`<b>ざんねん…</b>正解は ${p.name}（${p.kana}）`;}
+  showFeedback(ok,msg);
+}
+function showFeedback(ok,msg){
+  const f=$('feedback');f.className='feedback on '+(ok?'good':'bad');
+  $('fbMark').textContent=ok?'⭕':'❌';$('fbMsg').innerHTML=msg;
+  $('nextBtn').textContent=Q.i+1>=Q.list.length?'けっかを見る':'つぎへ';
+}
+function hideFeedback(){$('feedback').className='feedback';}
+$('nextBtn').addEventListener('click',()=>{
+  hideFeedback();
+  if(!Q)return;
+  Q.i++;
+  if(Q.i>=Q.list.length)showResult();else askQuestion();
+});
+
+/* ===== 結果 ===== */
+function showResult(){
+  show('result',MODE_TITLE[Q.mode]+' けっか');
+  const n=Q.list.length,s=Q.score,r=s/n;
+  $('rScore').innerHTML=`${s}<small> / ${n}</small>`;
+  $('rStars').textContent=r===1?'⭐⭐⭐':r>=.7?'⭐⭐☆':r>=.4?'⭐☆☆':'☆☆☆';
+  $('rComment').textContent=r===1?'パーフェクト！すごい！':r>=.7?'よくできました！あと少し！':r>=.4?'いい調子！もう一度やってみよう':'地図で学習してからちょうせんしよう！';
+  if(Q.miss.length){
+    $('rMiss').hidden=false;
+    $('rMiss').innerHTML='<h3>まちがえた問題</h3><ul>'+Q.miss.map(m=>`<li><span>${m.p.name}</span><span class="cap">${m.p.cap}</span></li>`).join('')+'</ul>';
+  }else $('rMiss').hidden=true;
+  $('retryMiss').hidden=!Q.miss.length;
+}
+$('retryMiss').addEventListener('click',()=>startQuiz(Q.mode,shuffle(Q.miss.map(m=>m.p))));
+$('retryAll').addEventListener('click',()=>startQuiz(Q.mode));
+$('toMenu').addEventListener('click',goMenu);
+
+/* ===== 学習 ===== */
+let S={area:'all',sel:null,labels:true};
+const studyMap=makeMap($('studyMap'),{onTap:id=>selectPref(id,true)});
+function openStudy(area){
+  S.area=area;S.sel=null;show('study','地図で学習');
+  renderStudy();requestAnimationFrame(()=>{studyMap.setView(S.area,false);applyLabels();});
+}
+function applyLabels(){
+  // 全国表示では文字が重なるので、地方を選んだときだけ名前を出す
+  studyMap.setLabels(S.labels&&S.area!=='all'?poolFor(S.area).map(p=>p.id):null);
+  $('labelToggle').classList.toggle('on',S.labels);
+  $('labelToggle').textContent=S.area==='all'?'地方をえらぶと名前が出るよ':'名前を表示';
+  $('labelToggle').disabled=S.area==='all';
+}
+function renderStudy(){
+  $('studyChips').innerHTML=GROUPS.map(g=>`<button class="chip${S.area===g.id?' on':''}" data-area="${g.id}"><span class="dot" style="background:${g.color}"></span>${g.name}</button>`).join('');
+  paintStudy();
+  $('plist').innerHTML=poolFor(S.area).map(p=>`<button data-id="${p.id}" class="${S.sel===p.id?'sel':''}"><span class="st">${mastered(p.id)?'⭐':''}</span><span class="n">${p.name}</span><span class="c">${p.cap}</span></button>`).join('');
+  renderInfo();
+}
+function paintStudy(){studyMap.paint(p=>p.id===S.sel?'sel':(S.area==='all'||p.g===S.area?'g-'+p.g:'dim'));}
+function renderInfo(){
+  const el=$('info');
+  if(!S.sel){el.className='info empty';el.textContent='地図か下のリストをタップしてね';return;}
+  const p=BY_ID[S.sel],r=rec[p.id];
+  el.className='info';
+  el.innerHTML=`<div class="kn">${p.kana}</div><div class="nm">${p.name}</div>
+    <div class="cp">${p.id==='tokyo'?'都庁':'県庁'}所在地：<b>${p.cap}</b>（${p.capKana}）</div>
+    <div class="rec">${GNAME[p.g]}地方${r?` ・ 正解 ${r.ok}回 / まちがい ${r.ng}回`:''}${mastered(p.id)?' ・ ⭐おぼえた':''}</div>`;
+}
+function selectPref(id,fromMap){
+  S.sel=id;
+  const p=BY_ID[id];
+  if(S.area!=='all'&&p.g!==S.area){S.area=p.g;studyMap.setView(S.area);applyLabels();}
+  renderStudy();
+  if(fromMap){const b=$('plist').querySelector(`[data-id="${id}"]`);if(b)b.scrollIntoView({block:'nearest',behavior:'smooth'});}
+}
+$('studyChips').addEventListener('click',e=>{
+  const b=e.target.closest('[data-area]');if(!b)return;
+  S.area=b.dataset.area;if(S.sel&&S.area!=='all'&&BY_ID[S.sel].g!==S.area)S.sel=null;
+  renderStudy();studyMap.setView(S.area);applyLabels();
+});
+$('plist').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){selectPref(b.dataset.id,false);$('studyMap').scrollIntoView({block:'nearest',behavior:'smooth'});}});
+$('labelToggle').addEventListener('click',()=>{S.labels=!S.labels;applyLabels();});
+window.addEventListener('resize',()=>{studyMap.redraw();quizMap.redraw();heroMap.redraw();});
+
+/* ===== 起動 ===== */
+renderMenu();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>
