@@ -20,6 +20,7 @@
     --hokuto:#8fcaf4; --kanto:#f7a9b0; --chubu:#a9de93; --kinki:#ffcf73; --chushi:#c4b0f2; --kyuoki:#ffb184;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
   html,body{margin:0;height:100%;touch-action:pan-x pan-y;overscroll-behavior:none}
   body{
     font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
@@ -74,7 +75,7 @@
 
   /* ---- ホーム ---- */
   .hero{background:var(--card);border-radius:26px;padding:14px;box-shadow:0 6px 20px rgba(29,79,181,.08)}
-  .hero .map{height:250px}
+  .hero .map{height:210px}
   .meter{display:flex;align-items:center;gap:10px;margin-top:12px}
   .meter b{font-size:15px;white-space:nowrap}
   .meter .bar{flex:1;height:12px;border-radius:999px;background:#e7eef7;overflow:hidden}
@@ -169,7 +170,8 @@
   .plist .c{font-size:13px;color:var(--sub)}
   .plist .st{width:20px;text-align:center;font-size:14px}
   .toggle-row{display:flex;justify-content:flex-end;margin:8px 0 0}
-  .toggle-row .chip{min-height:40px;font-size:13px}
+  .toggle-row .chip{min-height:44px;font-size:13px}
+  .toggle-row .chip:disabled{background:none;box-shadow:none;color:var(--sub)}
 
   .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 70px);transform:translate(-50%,-20px);opacity:0;
     background:rgba(31,43,61,.9);color:#fff;font-size:14px;padding:10px 16px;border-radius:999px;transition:.25s;pointer-events:none;z-index:30}
@@ -304,7 +306,7 @@ const RAW=[
  ['mie','三重県','みえけん','津市','つし','kinki',250,286],
  ['shiga','滋賀県','しがけん','大津市','おおつし','kinki',246,265],
  ['kyoto','京都府','きょうとふ','京都市','きょうとし','kinki',232,264],
- ['osaka','大阪府','おおさかふ','大阪市','おおさかし','kinki',232,280],
+ ['osaka','大阪府','おおさかふ','大阪市','おおさかし','kinki',234,281],
  ['hyogo','兵庫県','ひょうごけん','神戸市','こうべし','kinki',220,268],
  ['nara','奈良県','ならけん','奈良市','ならし','kinki',241,289],
  ['wakayama','和歌山県','わかやまけん','和歌山市','わかやまし','kinki',234,299],
@@ -341,7 +343,9 @@ const GROUPS=[
 const GNAME=Object.fromEntries(GROUPS.map(g=>[g.id,g.name]));
 // 地図で表示する範囲 [x, y, 幅, 高さ]
 const VIEWS={all:[90,-6,355,426],hokuto:[300,-6,145,240],kanto:[285,214,60,70],chubu:[228,180,98,107],
-  kinki:[204,248,63,66],chushi:[136,205,87,126],kyuoki:[93,274,182,145]};
+  kinki:[204,248,63,66],chushi:[136,205,87,126],kyuoki:[93,274,182,145],kyushu:[93,274,80,114]};
+// クイズで表示する範囲（九州の県は沖縄の枠を外して大きく見せる）
+const viewFor=p=>p.g==='kyuoki'&&p.id!=='okinawa'?'kyushu':p.g;
 // 沖縄は四国の南に枠つきで表示（元の位置 x0〜126, y421〜515 を縮小して移動）
 const OKI_TF='translate(165 335) scale(0.79) translate(0 -421)';
 
@@ -476,7 +480,7 @@ function askQuestion(){
   $('qBar').style.width=(Q.i/Q.list.length*100)+'%';
   $('qScore').textContent=`⭕ ${Q.score}`;
   $('quizTag').textContent=GNAME[p.g]+'地方';
-  quizMap.setView(p.g);quizMap.setLabels(null);
+  quizMap.setView(Q.mode==='tap'?p.g:viewFor(p));quizMap.setLabels(null);
   if(Q.mode==='tap'){
     quizMap.paint(q=>q.g===p.g?'':'dim');
     $('qKana').textContent=p.kana;$('qText').innerHTML=`<em>${p.name}</em> はどこ？`;
