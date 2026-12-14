@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFC7D8"/>
+      <stop offset="1" stop-color="#FF86A6"/>
+    </linearGradient>
+    <linearGradient id="rb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE08A"/>
+      <stop offset="1" stop-color="#FFC24D"/>
+    </linearGradient>
+    <g id="petal">
+      <path d="M0 0 C-24 -20 -30 -58 -11 -70 L0 -60 L11 -70 C30 -58 24 -20 0 0Z" fill="#FFB3C7" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+    </g>
+    <g id="sakura">
+      <use href="#petal"/>
+      <use href="#petal" transform="rotate(72)"/>
+      <use href="#petal" transform="rotate(144)"/>
+      <use href="#petal" transform="rotate(216)"/>
+      <use href="#petal" transform="rotate(288)"/>
+      <circle r="11" fill="#FF7FA0" stroke="#fff" stroke-width="3"/>
+    </g>
+    <path id="spark" d="M0 -22 C2 -8 8 -2 22 0 C8 2 2 8 0 22 C-2 8 -8 2 -22 0 C-8 -2 -2 -8 0 -22Z"/>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="420" cy="92" r="120" fill="#fff" opacity=".14"/>
+  <circle cx="70" cy="470" r="110" fill="#fff" opacity=".12"/>
+  <!-- notebook -->
+  <g transform="rotate(-6 256 262)">
+    <rect x="126" y="112" width="268" height="304" rx="36" fill="#7a2f4a" opacity=".16" transform="translate(0 12)"/>
+    <rect x="126" y="112" width="268" height="304" rx="36" fill="#FFFDFB"/>
+    <rect x="126" y="112" width="52" height="304" rx="36" fill="#FFE1EA"/>
+    <rect x="152" y="112" width="26" height="304" fill="#FFE1EA"/>
+    <g fill="#FF86A6">
+      <circle cx="152" cy="168" r="9"/><circle cx="152" cy="226" r="9"/>
+      <circle cx="152" cy="284" r="9"/><circle cx="152" cy="342" r="9"/>
+    </g>
+    <g stroke="#FFC7D8" stroke-width="9" stroke-linecap="round">
+      <path d="M206 176H356"/><path d="M206 226H356"/><path d="M206 276H318"/>
+    </g>
+    <!-- bookmark ribbon -->
+    <path d="M330 112 H372 V212 L351 192 L330 212Z" fill="url(#rb)"/>
+  </g>
+  <!-- sakura and sparkles -->
+  <g transform="translate(150 380) scale(1.15) rotate(-12)"><use href="#sakura"/></g>
+  <g transform="translate(398 360) scale(.62) rotate(20)"><use href="#sakura"/></g>
+  <use href="#spark" transform="translate(402 150) scale(.9)" fill="#fff"/>
+  <use href="#spark" transform="translate(96 118) scale(.55)" fill="#fff"/>
+  <use href="#spark" transform="translate(440 262) scale(.45)" fill="#FFE08A"/>
+</svg>
