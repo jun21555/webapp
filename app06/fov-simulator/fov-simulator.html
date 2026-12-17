@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="画角シミュ">
+<meta name="theme-color" content="#0b0d14">
+<title>画角シミュレーター</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root{
+    --bg:#0b0d14;--card:#161a25;--card2:#1f2433;--line:rgba(255,255,255,.08);
+    --fg:#f2f4f8;--dim:#9aa3b5;--acc:#ffb347;--acc2:#ffd28a;--warn:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);touch-action:pan-x pan-y;
+    -webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+    height:100dvh;display:flex;flex-direction:column;overflow:hidden;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    -webkit-user-select:none;user-select:none}
+  button,select,input{font:inherit;color:inherit}
+
+  header{display:flex;align-items:center;gap:10px;padding:6px 12px 6px;flex:0 0 auto}
+  header h1{flex:1;margin:0;font-size:17px;font-weight:800;text-align:center;letter-spacing:.02em}
+  .round{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:none;padding:0;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;color:var(--fg);text-decoration:none;
+    background:var(--card2);box-shadow:0 2px 10px rgba(0,0,0,.3);transition:transform .12s}
+  .round:active{transform:scale(.88)}
+  .round svg{width:22px;height:22px}
+
+  /* ステージ（カメラ映像＋フレーム） */
+  #stage{position:relative;flex:1 1 auto;min-height:200px;margin:0 10px;border-radius:18px;overflow:hidden;
+    background:#05060a;touch-action:none}
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .badge{position:absolute;left:10px;top:10px;padding:5px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
+    background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none;
+    max-width:calc(100% - 80px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #warn{top:auto;bottom:10px;left:10px;right:74px;max-width:none;white-space:normal;background:rgba(160,30,30,.8);display:none;line-height:1.4}
+  #shutter{position:absolute;right:10px;bottom:10px;width:54px;height:54px;border-radius:50%;border:3px solid #fff;
+    background:rgba(255,255,255,.25);cursor:pointer;padding:0;transition:transform .12s}
+  #shutter::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+  #shutter:active{transform:scale(.88)}
+  #camMsg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:12px;text-align:center;padding:20px;background:rgba(5,6,10,.72);font-size:14px;line-height:1.6;color:var(--dim)}
+  #camMsg.show{display:flex}
+  .btn{min-height:44px;padding:0 20px;border-radius:12px;border:none;background:var(--acc);color:#1a1205;font-weight:800;
+    font-size:15px;cursor:pointer}
+  .btn:active{transform:scale(.96)}
+  .btn.ghost{background:var(--card2);color:var(--fg)}
+
+  /* 情報 */
+  #info{display:flex;align-items:center;gap:10px;padding:8px 14px 4px;flex:0 0 auto}
+  #fBig{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1;min-width:92px}
+  #fBig small{font-size:15px;font-weight:700;margin-left:2px;color:var(--dim)}
+  #infoR{flex:1;font-size:12px;line-height:1.5;color:var(--dim);font-variant-numeric:tabular-nums}
+  #infoR b{color:var(--fg);font-weight:700}
+
+  /* コントロール */
+  #panel{flex:0 0 auto;padding:4px 12px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:8px;align-items:center}
+  .seg{display:flex;background:var(--card);border-radius:12px;padding:3px;gap:3px;flex:1}
+  .seg button{flex:1;min-height:38px;border:none;border-radius:9px;background:transparent;font-size:14px;font-weight:700;
+    color:var(--dim);cursor:pointer}
+  .seg button.on{background:var(--card2);color:var(--fg);box-shadow:0 1px 6px rgba(0,0,0,.35)}
+  .sel{position:relative;flex:1;min-width:0}
+  .sel select{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+    padding:0 30px 0 12px;font-size:16px;font-weight:600;-webkit-appearance:none;appearance:none;text-overflow:ellipsis}
+  .sel::after{content:"";position:absolute;right:13px;top:50%;width:8px;height:8px;border-right:2px solid var(--dim);
+    border-bottom:2px solid var(--dim);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+  .sel label{position:absolute;left:12px;top:3px;font-size:9.5px;color:var(--dim);pointer-events:none}
+  .sel.lab select{padding-top:12px}
+  .iconbtn{width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .iconbtn.on{border-color:var(--acc);color:var(--acc)}
+  .iconbtn svg{width:22px;height:22px}
+
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;min-width:52px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);
+    background:var(--card);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
+  .chip.on{background:var(--acc);border-color:var(--acc);color:#1a1205}
+  .chip small{font-size:11px;font-weight:600;margin-left:1px}
+  .num{width:84px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+    font-size:16px;font-weight:700;text-align:center;padding:0 6px}
+  .num:focus{outline:2px solid var(--acc);outline-offset:-1px}
+
+  /* ズームリング */
+  .zoomBox{background:var(--card);border-radius:14px;padding:8px 12px 6px}
+  .zoomTop{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);font-weight:700}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;margin:2px 0 0}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#3a4258,var(--acc))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-12px;border-radius:50%;
+    background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5);border:3px solid var(--acc)}
+  input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#3a4258,var(--acc))}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--acc)}
+  .ticks{position:relative;height:16px;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums;margin:0 15px}
+  .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+  .custom{display:none;gap:8px;align-items:center;font-size:13px;color:var(--dim)}
+  .custom.show{display:flex}
+
+  /* 設定シート */
+  .sheetBg{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+  .sheetBg.show{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#12151e;border-radius:22px 22px 0 0;
+    max-height:86dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateY(105%);transition:transform .25s ease;
+    padding:10px 16px calc(env(safe-area-inset-bottom) + 18px);box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+  .sheet.show{transform:none}
+  .sheet .grab{width:40px;height:5px;border-radius:3px;background:#3a4050;margin:0 auto 10px}
+  .sheet h2{font-size:17px;margin:4px 0 10px;display:flex;align-items:center;justify-content:space-between}
+  .sheet h3{font-size:13px;color:var(--dim);margin:18px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .camRow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line)}
+  .camRow:last-child{border-bottom:none}
+  .camRow .radio{width:22px;height:22px;border-radius:50%;border:2px solid #4a5265;flex:0 0 22px}
+  .camRow.on .radio{border:7px solid var(--acc)}
+  .camRow .lbl{flex:1;font-size:14px;font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer;line-height:1.3}
+  .camRow .num{width:76px}
+  .camRow .mm{font-size:12px;color:var(--dim);margin-left:-4px}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;min-height:52px;
+    border-bottom:1px solid var(--line);font-size:14px;font-weight:600;cursor:pointer}
+  .switch:last-child{border-bottom:none}
+  .switch small{display:block;font-size:11.5px;color:var(--dim);font-weight:500;margin-top:2px;line-height:1.45}
+  .tg{position:relative;width:50px;height:30px;flex:0 0 50px;border-radius:15px;background:#3a4050;transition:background .2s}
+  .tg::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+  .switch.on .tg{background:var(--acc)}
+  .switch.on .tg::after{transform:translateX(20px)}
+  .note{font-size:12px;color:var(--dim);line-height:1.7;margin:8px 2px 0}
+  .note b{color:var(--fg)}
+  .sensorGrid{display:flex;gap:8px;align-items:center;padding:10px 12px;font-size:13px;color:var(--dim)}
+
+  /* 撮影結果 */
+  #shot{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.92);display:none;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+  #shot.show{display:flex}
+  #shot img{max-width:100%;max-height:72dvh;border-radius:8px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+  #shot p{margin:0;font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <a class="round" href="../index.html" aria-label="ホームへ戻る">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
+  </a>
+  <h1>画角シミュレーター</h1>
+  <button class="round" id="openSet" type="button" aria-label="設定">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+  </button>
+</header>
+
+<div id="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="cv"></canvas>
+  <div class="badge" id="camBadge">カメラ未接続</div>
+  <div class="badge" id="warn"></div>
+  <button id="shutter" type="button" aria-label="この画角で撮影"></button>
+  <div id="camMsg">
+    <div id="camMsgText">カメラを使って、写る範囲を確認します。</div>
+    <button class="btn" id="startCam" type="button">カメラを開始</button>
+  </div>
+</div>
+
+<div id="info">
+  <div id="fBig">50<small>mm</small></div>
+  <div id="infoR"></div>
+</div>
+
+<div id="panel">
+  <div class="row">
+    <div class="sel lab"><label>センサーサイズ</label><select id="sensor"></select></div>
+    <button class="iconbtn" id="orient" type="button" aria-label="縦位置・横位置の切り替え"></button>
+    <button class="iconbtn" id="gridBtn" type="button" aria-label="三分割グリッド">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M9.2 5v14M14.8 5v14M3.5 9.7h17M3.5 14.3h17"/></svg>
+    </button>
+  </div>
+  <div class="row">
+    <div class="seg" id="modeSeg">
+      <button type="button" data-mode="prime">単焦点</button>
+      <button type="button" data-mode="zoom">ズーム</button>
+    </div>
+  </div>
+
+  <!-- 単焦点 -->
+  <div id="primeBox">
+    <div class="chips" id="primeChips"></div>
+    <div class="row" style="margin-top:2px">
+      <span style="font-size:13px;color:var(--dim);flex:1">好きな焦点距離を入力</span>
+      <input class="num" id="primeNum" type="number" inputmode="decimal" min="1" max="2000" step="0.1">
+      <span style="font-size:13px;color:var(--dim)">mm</span>
+    </div>
+  </div>
+
+  <!-- ズーム -->
+  <div id="zoomBox" style="display:none">
+    <div class="row" style="margin-bottom:8px">
+      <div class="sel lab"><label>ズームレンズ</label><select id="zoomLens"></select></div>
+    </div>
+    <div class="custom" id="zoomCustom" style="margin-bottom:8px">
+      <input class="num" id="zMin" type="number" inputmode="decimal" min="1" max="2000"> <span>〜</span>
+      <input class="num" id="zMax" type="number" inputmode="decimal" min="1" max="2000"> <span>mm</span>
+    </div>
+    <div class="zoomBox">
+      <div class="zoomTop"><span id="zLo">24mm</span><span>スライドまたは映像をピンチ</span><span id="zHi">70mm</span></div>
+      <input type="range" id="zoomRange" min="0" max="1000" step="1" value="0" aria-label="焦点距離">
+      <div class="ticks" id="ticks"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 設定シート -->
+<div class="sheetBg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="設定">
+  <div class="grab"></div>
+  <h2>設定 <button class="round" id="closeSet" type="button" aria-label="閉じる" style="width:40px;height:40px;flex-basis:40px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h2>
+
+  <h3>iPhoneのカメラ（35mm判換算の焦点距離）</h3>
+  <div class="card" id="camList"><div class="camRow"><span class="lbl" style="color:var(--dim)">カメラを開始すると一覧が出ます</span></div></div>
+  <p class="note">
+    写る範囲を正しく出すため、使うカメラの<b>換算焦点距離</b>を合わせてください。<br>
+    目安：超広角 <b>13mm</b>／広角（1x）は 14 Pro 以降の Pro と 15 以降 <b>24mm</b>、それ以前は <b>26mm</b>／望遠は機種により <b>48・52・77・100・120mm</b>。<br>
+    「デュアル」「トリプル」は複数のカメラを自動で切り替える仮想カメラで、画角がずれることがあります。
+  </p>
+
+  <h3>表示</h3>
+  <div class="card">
+    <div class="switch" id="swAuto">
+      <div>カメラを自動で切り替える<small>写る範囲がおさまるカメラのうち、いちばん画質が良いものを使います</small></div><div class="tg"></div>
+    </div>
+    <div class="switch" id="swHide">
+      <div>枠の外を隠す<small>オフにすると、枠の外も暗くして見えるようにします</small></div><div class="tg"></div>
+    </div>
+  </div>
+
+  <h3>カスタムセンサー</h3>
+  <div class="card">
+    <div class="sensorGrid">
+      横 <input class="num" id="cusW" type="number" inputmode="decimal" min="1" max="200" step="0.1"> ×
+      縦 <input class="num" id="cusH" type="number" inputmode="decimal" min="1" max="200" step="0.1"> mm
+    </div>
+  </div>
+  <p class="note">センサーサイズで「カスタム」を選ぶと、この大きさで計算します。</p>
+
+  <h3>計算のしかた</h3>
+  <p class="note">
+    画角 = 2 × atan( センサーの辺 ÷ (2 × 焦点距離) )。<br>
+    35mm判換算 = 焦点距離 × 43.27 ÷ センサーの対角線。<br>
+    iPhoneの映像から、この画角にあたる範囲を切り出して表示しています。ピントの深さ（ボケ）や歪みは再現しません。
+  </p>
+</div>
+
+<!-- 撮影結果 -->
+<div id="shot">
+  <img id="shotImg" alt="切り出した写真">
+  <p>画像を長押ししても保存できます</p>
+  <div class="row">
+    <button class="btn" id="shotSave" type="button">保存・共有</button>
+    <button class="btn ghost" id="shotClose" type="button">閉じる</button>
+  </div>
+</div>
+
+<script>
+// ---- 拡大防止（iOS） ----
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{ if(e.touches.length>1) e.preventDefault(); },{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{ const n=Date.now(); if(n-lastTouchEnd<=300 && e.target.closest('#stage')==null) e.preventDefault(); lastTouchEnd=n; },{passive:false});
+
+// ---- データ ----
+const SENSORS=[
+  {id:'ff',   name:'フルサイズ',               short:'フルサイズ', w:36,   h:24},
+  {id:'apsc', name:'APS-C（ニコン・ソニー・富士）', short:'APS-C',    w:23.5, h:15.6},
+  {id:'apscC',name:'APS-C（キヤノン）',          short:'APS-C',    w:22.3, h:14.9},
+  {id:'apsh', name:'APS-H',                    short:'APS-H',    w:27.9, h:18.6},
+  {id:'m43',  name:'マイクロフォーサーズ',         short:'M4/3',     w:17.3, h:13.0},
+  {id:'1in',  name:'1インチ',                   short:'1型',      w:13.2, h:8.8},
+  {id:'gfx',  name:'中判（GFX・X2D など）',        short:'中判44×33', w:43.8, h:32.9},
+  {id:'645',  name:'中判フィルム 645',            short:'645',      w:56,   h:41.5},
+  {id:'66',   name:'中判フィルム 6×6',            short:'6×6',      w:56,   h:56},
+  {id:'67',   name:'中判フィルム 6×7',            short:'6×7',      w:69.5, h:56},
+  {id:'custom',name:'カスタム',                  short:'カスタム',  w:36,   h:24},
+];
+const PRIMES=[8,10,12,14,16,18,20,24,28,35,40,50,56,85,100,105,135,200,300,400,500,600,800];
+const ZOOMS=[
+  [8,15],[10,18],[10,24],[12,24],[14,24],[16,35],[17,40],[18,55],[18,135],[18,200],[24,70],[24,105],[24,120],[24,240],
+  [28,75],[28,200],[35,150],[50,250],[55,200],[70,200],[70,300],[100,400],[150,600],[200,600],[200,800],
+  [7,14],[12,40],[12,100],[40,150],[100,300]
+];
+const STD_TICKS=[8,10,12,14,16,18,20,24,28,35,50,70,85,100,135,200,300,400,500,600,800];
+const D35=Math.hypot(36,24); // 43.27
+
+const $=id=>document.getElementById(id);
+function load(){ try{ return JSON.parse(localStorage.getItem('fov-sim')||'{}'); }catch(_){ return {}; } }
+const S=Object.assign({
+  mode:'prime', sensor:'ff', cusW:36, cusH:24, primeF:50, zoom:'24-70', zMin:24, zMax:70, zoomF:35,
+  orient:'land', grid:true, hide:false, auto:true, camEq:{}, camLabel:''
+}, load());
+function save(){ try{ localStorage.setItem('fov-sim',JSON.stringify(S)); }catch(_){} }
+
+// ---- 計算 ----
+function sensor(){
+  const s=SENSORS.find(x=>x.id===S.sensor)||SENSORS[0];
+  return s.id==='custom'?{...s,w:+S.cusW||36,h:+S.cusH||24,short:`${+S.cusW}×${+S.cusH}`}:s;
+}
+function curF(){ return S.mode==='prime'? S.primeF : S.zoomF; }
+function deg(size,f){ return 2*Math.atan(size/(2*f))*180/Math.PI; }
+// 画面上の枠の幅・高さ（mm）
+function frameMM(){
+  const s=sensor(); const L=Math.max(s.w,s.h), Sh=Math.min(s.w,s.h);
+  return S.orient==='land'? {w:L,h:Sh} : {w:Sh,h:L};
+}
+const fmt=(v,d=1)=>{ const r=Math.round(v*10**d)/10**d; return String(r); };
+
+// ---- UI 構築 ----
+const sensorSel=$('sensor');
+SENSORS.forEach(s=>{ const o=document.createElement('option'); o.value=s.id;
+  o.textContent= s.id==='custom'? 'カスタム' : `${s.name}  ${s.w}×${s.h}`; sensorSel.appendChild(o); });
+const zoomSel=$('zoomLens');
+ZOOMS.forEach(([a,b])=>{ const o=document.createElement('option'); o.value=`${a}-${b}`; o.textContent=`${a}-${b}mm`; zoomSel.appendChild(o); });
+{ const o=document.createElement('option'); o.value='custom'; o.textContent='カスタム（範囲を入力）'; zoomSel.appendChild(o); }
+
+const chipsEl=$('primeChips');
+PRIMES.forEach(f=>{ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.f=f;
+  b.innerHTML=`${f}<small>mm</small>`; b.onclick=()=>{ S.primeF=f; changed(true); }; chipsEl.appendChild(b); });
+
+function zoomRange(){
+  if(S.zoom==='custom'){ let a=+S.zMin||24, b=+S.zMax||70; if(a>b)[a,b]=[b,a]; if(a===b)b=a+1; return [a,b]; }
+  const [a,b]=S.zoom.split('-').map(Number); return [a,b];
+}
+const zr=$('zoomRange');
+function fToSlider(f){ const [a,b]=zoomRange(); return Math.round(Math.log(f/a)/Math.log(b/a)*1000); }
+function sliderToF(v){ const [a,b]=zoomRange(); return a*Math.pow(b/a,v/1000); }
+function buildTicks(){
+  const [a,b]=zoomRange(); const t=$('ticks'); t.innerHTML='';
+  const list=[a,...STD_TICKS.filter(x=>x>a*1.08&&x<b/1.08),b];
+  let lastPct=-100;
+  list.forEach((f,i)=>{ const pct=Math.log(f/a)/Math.log(b/a)*100;
+    if(pct-lastPct<11 && i!==list.length-1) return;
+    if(i===list.length-1 && pct-lastPct<11){ t.lastChild&&t.lastChild.remove(); }
+    const s=document.createElement('span'); s.style.left=pct+'%'; s.textContent=f; t.appendChild(s); lastPct=pct; });
+  $('zLo').textContent=a+'mm'; $('zHi').textContent=b+'mm';
+}
+
+function orientIcon(){
+  $('orient').innerHTML = S.orient==='land'
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.5" r="2.6"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="6.5" y="3" width="11" height="18" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg>';
+}
+
+function renderUI(){
+  sensorSel.value=S.sensor;
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===S.mode));
+  $('primeBox').style.display=S.mode==='prime'?'':'none';
+  $('zoomBox').style.display=S.mode==='zoom'?'':'none';
+  chipsEl.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',+c.dataset.f===+S.primeF));
+  if(document.activeElement!==$('primeNum')) $('primeNum').value=fmt(S.primeF);
+  zoomSel.value=S.zoom; $('zoomCustom').classList.toggle('show',S.zoom==='custom');
+  if(document.activeElement!==$('zMin')) $('zMin').value=S.zMin;
+  if(document.activeElement!==$('zMax')) $('zMax').value=S.zMax;
+  zr.value=fToSlider(S.zoomF);
+  orientIcon(); $('gridBtn').classList.toggle('on',S.grid);
+  $('swAuto').classList.toggle('on',S.auto); $('swHide').classList.toggle('on',S.hide);
+  $('cusW').value=S.cusW; $('cusH').value=S.cusH;
+
+  const s=sensor(), f=curF(), diag=Math.hypot(s.w,s.h);
+  const L=Math.max(s.w,s.h), Sm=Math.min(s.w,s.h);
+  $('fBig').innerHTML=`${fmt(f,f<10?1:0)}<small>mm</small>`;
+  $('infoR').innerHTML=
+    `<b>${s.short}</b>・35mm判換算 <b>${fmt(f*D35/diag,0)}mm</b>（×${fmt(D35/diag,2)}）<br>`+
+    `画角 横${fmt(deg(L,f))}° 縦${fmt(deg(Sm,f))}° 対角${fmt(deg(diag,f))}°`;
+}
+
+// 変更の反映（cameraCheck: 自動切替の判定をするか）
+let camTimer=0;
+function changed(cameraCheck){
+  // 範囲内に収める
+  S.primeF=Math.min(2000,Math.max(1,+S.primeF||50));
+  const [a,b]=zoomRange(); S.zoomF=Math.min(b,Math.max(a,+S.zoomF||a));
+  save(); renderUI();
+  if(cameraCheck){ clearTimeout(camTimer); camTimer=setTimeout(autoPickCamera,350); }
+}
+
+sensorSel.onchange=()=>{ S.sensor=sensorSel.value; changed(true); };
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{ S.mode=b.dataset.mode; changed(true); });
+$('primeNum').onchange=e=>{ S.primeF=+e.target.value||S.primeF; changed(true); };
+zoomSel.onchange=()=>{ const old=S.zoomF; S.zoom=zoomSel.value; const [a,b]=zoomRange(); S.zoomF=Math.min(b,Math.max(a,old)); buildTicks(); changed(true); };
+$('zMin').onchange=e=>{ S.zMin=+e.target.value||S.zMin; buildTicks(); changed(true); };
+$('zMax').onchange=e=>{ S.zMax=+e.target.value||S.zMax; buildTicks(); changed(true); };
+zr.oninput=()=>{ S.zoomF=sliderToF(+zr.value); const r=Math.round(S.zoomF); if(Math.abs(S.zoomF-r)<0.6) S.zoomF=r; changed(false); };
+zr.onchange=()=>changed(true);
+$('orient').onclick=()=>{ S.orient=S.orient==='land'?'port':'land'; changed(true); };
+$('gridBtn').onclick=()=>{ S.grid=!S.grid; changed(false); };
+$('swAuto').onclick=()=>{ S.auto=!S.auto; changed(true); };
+$('swHide').onclick=()=>{ S.hide=!S.hide; changed(false); };
+$('cusW').onchange=e=>{ S.cusW=Math.max(1,+e.target.value||36); changed(true); };
+$('cusH').onchange=e=>{ S.cusH=Math.max(1,+e.target.value||24); changed(true); };
+
+function openSheet(v){ $('sheet').classList.toggle('show',v); $('sheetBg').classList.toggle('show',v); if(v) renderCamList(); }
+$('openSet').onclick=()=>openSheet(true);
+$('closeSet').onclick=()=>openSheet(false);
+$('sheetBg').onclick=()=>openSheet(false);
+
+// ---- カメラ ----
+const video=$('video');
+let stream=null, cams=[], curCam=null, starting=false;
+function guessEq(label){
+  const l=(label||'').toLowerCase();
+  if(/前面|front|facetime/.test(l)) return 23;
+  if(/超広角|ultra/.test(l)) return 13;
+  if(/デュアル|トリプル|dual|triple/.test(l)) return 13;
+  if(/望遠|tele/.test(l)) return 77;
+  return 24;
+}
+function isVirtual(l){ return /デュアル|トリプル|dual|triple/i.test(l||''); }
+function isFront(l){ return /前面|front|facetime/i.test(l||''); }
+function camEq(label){ const v=S.camEq[label||'?']; return v>0? v : guessEq(label); }
+
+async function startCamera(deviceId){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    showMsg('このブラウザではカメラを使えません。iPhone の Safari で開いてください（https が必要です）。',false); return;
+  }
+  if(starting) return; starting=true;
+  try{
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    const v={ width:{ideal:1920}, height:{ideal:1440}, aspectRatio:{ideal:4/3} };
+    if(deviceId) v.deviceId={exact:deviceId}; else v.facingMode={ideal:'environment'};
+    stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
+    video.srcObject=stream; await video.play().catch(()=>{});
+    const tr=stream.getVideoTracks()[0];
+    const st=tr.getSettings?tr.getSettings():{};
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    cams=devs.map(d=>({id:d.deviceId,label:d.label||'カメラ'}));
+    curCam=cams.find(c=>c.id===st.deviceId)||cams.find(c=>c.label===tr.label)||{id:st.deviceId,label:tr.label||'カメラ'};
+    S.camLabel=curCam.label; save();
+    hideMsg(); renderCamList();
+  }catch(e){
+    console.warn(e);
+    showMsg(e&&e.name==='NotAllowedError'
+      ? 'カメラの使用が許可されていません。<br>「設定」アプリ → Safari → カメラ で「許可」にしてから、もう一度お試しください。'
+      : 'カメラを開始できませんでした。<br>'+(e&&e.message?e.message:''),true);
+  }finally{ starting=false; }
+}
+function showMsg(html,btn){ $('camMsgText').innerHTML=html; $('startCam').style.display=btn?'':'none'; $('camMsg').classList.add('show'); }
+function hideMsg(){ $('camMsg').classList.remove('show'); }
+$('startCam').onclick=()=>startCamera();
+
+function renderCamList(){
+  const box=$('camList'); if(!cams.length) return;
+  box.innerHTML='';
+  cams.forEach(c=>{
+    const row=document.createElement('div'); row.className='camRow'+(curCam&&c.id===curCam.id?' on':'');
+    row.innerHTML=`<span class="radio"></span><span class="lbl"></span><input class="num" type="number" inputmode="decimal" min="5" max="400" step="1"><span class="mm">mm</span>`;
+    row.querySelector('.lbl').textContent=c.label;
+    const inp=row.querySelector('input'); inp.value=camEq(c.label);
+    inp.onchange=()=>{ const v=+inp.value; if(v>0){ S.camEq[c.label]=v; save(); changed(true); } };
+    row.querySelector('.lbl').onclick=()=>{ S.auto=false; renderUI(); startCamera(c.id).then(renderCamList); };
+    box.appendChild(row);
+  });
+}
+
+// 自動切替：枠がおさまるカメラのうち、換算焦点距離がいちばん長いもの
+function coverRatio(eq,vW,vH){
+  const fr=frameMM(), f=curF(); const vL=Math.max(vW,vH);
+  const k=vL*eq/(D35*0.8); // 動画 px / (mm/mm)
+  return Math.min(vW/(fr.w/f*k), vH/(fr.h/f*k));
+}
+function autoPickCamera(){
+  if(!S.auto||!stream||!cams.length||starting) return;
+  const vW=video.videoWidth||1440, vH=video.videoHeight||1920;
+  const cand=cams.filter(c=>!isVirtual(c.label)&&!isFront(c.label));
+  if(cand.length<2) return;
+  const ok=cand.filter(c=>coverRatio(camEq(c.label),vW,vH)>=0.995).sort((a,b)=>camEq(b.label)-camEq(a.label));
+  const best=ok[0]||cand.slice().sort((a,b)=>camEq(a.label)-camEq(b.label))[0];
+  if(best && curCam && best.id!==curCam.id && Math.abs(camEq(best.label)-camEq(curCam.label))>0.5) startCamera(best.id);
+}
+
+// ---- 描画 ----
+const cv=$('cv'), ctx=cv.getContext('2d');
+let hatch=null, view={};
+function makeHatch(dpr){
+  const c=document.createElement('canvas'); c.width=c.height=Math.round(14*dpr);
+  const g=c.getContext('2d'); g.fillStyle='#14161d'; g.fillRect(0,0,c.width,c.height);
+  g.strokeStyle='rgba(255,107,107,.28)'; g.lineWidth=2*dpr; g.beginPath();
+  g.moveTo(0,c.height); g.lineTo(c.width,0); g.moveTo(-c.width/2,c.height/2); g.lineTo(c.width/2,-c.height/2);
+  g.moveTo(c.width/2,c.height*1.5); g.lineTo(c.width*1.5,c.height/2); g.stroke();
+  return ctx.createPattern(c,'repeat');
+}
+function draw(){
+  const dpr=Math.min(3,window.devicePixelRatio||1);
+  const W=Math.round(cv.clientWidth*dpr), H=Math.round(cv.clientHeight*dpr);
+  if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; hatch=makeHatch(dpr); }
+  const live=stream&&video.readyState>=2&&video.videoWidth>0;
+  const vW=live?video.videoWidth:1440, vH=live?video.videoHeight:1920;
+  const eq=live&&curCam?camEq(curCam.label):24;
+  const f=curF(), fr=frameMM();
+  const k=Math.max(vW,vH)*eq/(D35*0.8);
+  const Fw=fr.w/f*k, Fh=fr.h/f*k;           // 枠の大きさ（動画 px）
+  const pad=12*dpr;
+  const m=Math.min((W-2*pad)/Fw,(H-2*pad)/Fh); // 動画 px → 画面 px
+  const cx=W/2, cy=H/2;
+  const fw=Fw*m, fh=Fh*m, fx=cx-fw/2, fy=cy-fh/2;
+  const dw=vW*m, dh=vH*m, dx=cx-dw/2, dy=cy-dh/2;
+  view={vW,vH,Fw,Fh,live,eq};
+
+  ctx.fillStyle=hatch||'#14161d'; ctx.fillRect(0,0,W,H);
+  if(live){ ctx.drawImage(video,dx,dy,dw,dh); }
+  else{
+    ctx.fillStyle='#1b1f2a'; ctx.fillRect(dx,dy,dw,dh);
+    ctx.strokeStyle='rgba(255,255,255,.06)'; ctx.lineWidth=1*dpr; ctx.beginPath();
+    const step=Math.max(20*dpr,dw/12);
+    for(let x=dx;x<=dx+dw;x+=step){ ctx.moveTo(x,dy); ctx.lineTo(x,dy+dh); }
+    for(let y=dy;y<=dy+dh;y+=step){ ctx.moveTo(dx,y); ctx.lineTo(dx+dw,y); }
+    ctx.stroke();
+  }
+  // 枠の外
+  ctx.fillStyle=S.hide?'#05060a':'rgba(5,6,10,.62)';
+  ctx.beginPath(); ctx.rect(0,0,W,H); ctx.rect(fx,fy,fw,fh); ctx.fill('evenodd');
+  // iPhoneのカメラが届かない部分（枠の中）
+  const gx0=Math.max(fx,dx), gy0=Math.max(fy,dy), gx1=Math.min(fx+fw,dx+dw), gy1=Math.min(fy+fh,dy+dh);
+  if(gx0>fx+0.5||gy0>fy+0.5||gx1<fx+fw-0.5||gy1<fy+fh-0.5){
+    ctx.fillStyle=hatch||'#14161d'; ctx.beginPath(); ctx.rect(fx,fy,fw,fh); ctx.rect(gx0,gy0,gx1-gx0,gy1-gy0); ctx.fill('evenodd');
+  }
+  // グリッド
+  if(S.grid){
+    ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1*dpr; ctx.beginPath();
+    for(let i=1;i<3;i++){ ctx.moveTo(fx+fw*i/3,fy); ctx.lineTo(fx+fw*i/3,fy+fh); ctx.moveTo(fx,fy+fh*i/3); ctx.lineTo(fx+fw,fy+fh*i/3); }
+    ctx.stroke();
+  }
+  // 枠
+  ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=1.2*dpr; ctx.strokeRect(fx,fy,fw,fh);
+  const cl=Math.min(22*dpr,fw/5,fh/5); ctx.strokeStyle='#ffb347';
+  ctx.lineWidth=3.5*dpr; ctx.lineCap='round'; ctx.beginPath();
+  [[fx,fy,1,1],[fx+fw,fy,-1,1],[fx,fy+fh,1,-1],[fx+fw,fy+fh,-1,-1]].forEach(([x,y,sx,sy])=>{
+    ctx.moveTo(x,y+sy*cl); ctx.lineTo(x,y); ctx.lineTo(x+sx*cl,y); });
+  ctx.stroke();
+
+  // バッジ・警告
+  const cover=Math.min(vW/Fw,vH/Fh);
+  $('camBadge').textContent= live
+    ? `${curCam?curCam.label:'カメラ'}（${eq}mm）・切り出し ×${fmt(Math.max(1,cover),1)}`
+    : 'カメラ未接続（枠だけ表示中）';
+  const w=$('warn');
+  if(live&&cover<0.995){ w.style.display='block';
+    w.textContent='このカメラより広い画角です。斜線の部分は写せません。'+(cams.some(c=>/超広角|ultra/i.test(c.label))&&eq>14?'超広角カメラに切り替えてください。':''); }
+  else if(live&&cover>8){ w.style.display='block'; w.textContent='大きく切り出しているため粗く見えます。望遠カメラがあれば切り替えてください。'; }
+  else w.style.display='none';
+
+  requestAnimationFrame(draw);
+}
+
+// ---- ピンチでズーム（ズームモード） ----
+(function(){
+  const st=$('stage'); let d0=0,f0=0;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  st.addEventListener('touchstart',e=>{ if(e.touches.length===2){ d0=dist(e.touches); f0=curF(); } },{passive:true});
+  st.addEventListener('touchmove',e=>{
+    if(e.touches.length===2&&d0>0){ e.preventDefault(); const r=dist(e.touches)/d0;
+      if(S.mode==='zoom'){ S.zoomF=f0*r; changed(false); } else { S.primeF=Math.round(f0*r); changed(false); } }
+  },{passive:false});
+  st.addEventListener('touchend',e=>{ if(e.touches.length<2&&d0>0){ d0=0; changed(true); } },{passive:true});
+})();
+
+// ---- 撮影 ----
+let shotBlob=null, shotUrl='';
+$('shutter').onclick=()=>{
+  const {vW,vH,Fw,Fh,live,eq}=view;
+  if(!live){ showMsg('カメラを開始すると、この画角で切り出した写真を保存できます。',true); return; }
+  const longOut=Math.min(3000,Math.max(1600,Math.max(Fw,Fh)));
+  const sc=longOut/Math.max(Fw,Fh);
+  const cw=Math.round(Fw*sc), ch=Math.round(Fh*sc), cap=Math.round(Math.max(cw,ch)*0.045);
+  const c=document.createElement('canvas'); c.width=cw; c.height=ch+cap; const g=c.getContext('2d');
+  g.fillStyle='#14161d'; g.fillRect(0,0,c.width,c.height);
+  const sx=(vW-Fw)/2, sy=(vH-Fh)/2;
+  const ix0=Math.max(0,sx), iy0=Math.max(0,sy), ix1=Math.min(vW,sx+Fw), iy1=Math.min(vH,sy+Fh);
+  g.drawImage(video,ix0,iy0,ix1-ix0,iy1-iy0,(ix0-sx)*sc,(iy0-sy)*sc,(ix1-ix0)*sc,(iy1-iy0)*sc);
+  const s=sensor(), f=curF(), diag=Math.hypot(s.w,s.h);
+  g.fillStyle='#0b0d14'; g.fillRect(0,ch,cw,cap);
+  g.fillStyle='#f2f4f8'; g.font=`600 ${Math.round(cap*0.46)}px -apple-system,"Hiragino Sans",sans-serif`; g.textBaseline='middle';
+  g.fillText(`${s.short} ${fmt(f,f<10?1:0)}mm（35mm判換算 ${fmt(f*D35/diag,0)}mm）  対角${fmt(deg(diag,f))}°`, cap*0.4, ch+cap/2);
+  c.toBlob(b=>{ if(!b) return; shotBlob=b; if(shotUrl) URL.revokeObjectURL(shotUrl); shotUrl=URL.createObjectURL(b);
+    $('shotImg').src=shotUrl; $('shot').classList.add('show'); },'image/jpeg',0.92);
+};
+$('shotClose').onclick=()=>$('shot').classList.remove('show');
+$('shotSave').onclick=async()=>{
+  if(!shotBlob) return;
+  const name=`fov-${Math.round(curF())}mm-${Date.now()}.jpg`;
+  const file=new File([shotBlob],name,{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); }catch(_){} return; }
+  const a=document.createElement('a'); a.href=shotUrl; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+};
+
+// ---- 起動 ----
+buildTicks(); changed(false); requestAnimationFrame(draw);
+startCamera();
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } }
+  else if(!stream) startCamera(curCam&&curCam.id);
+});
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
