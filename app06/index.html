@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,7 +15,7 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <style>
   *{box-sizing:border-box}
-  html,body{margin:0;min-height:100%;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+  html,body{margin:0;min-height:100%;touch-action:pan-x pan-y;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
   body{
     min-height:100vh;min-height:100dvh;color:#fff;
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
@@ -324,11 +324,20 @@
     <div class="icon"><img src="todofuken-master/apple-touch-icon.png" alt=""></div>
     <span class="name">都道府県</span>
   </a>
+  <!-- 画角シミュレーター（センサーサイズと焦点距離の写る範囲をカメラで確認） -->
+  <a class="app" href="fov-simulator/fov-simulator.html">
+    <div class="icon"><img src="fov-simulator/apple-touch-icon.png" alt=""></div>
+    <span class="name">画角シミュ</span>
+  </a>
 </nav>
 
 <div class="dots"><i></i></div>
 
 <script>
+  ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+  let lastTouchEnd=0;
+  document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouchEnd<=300)e.preventDefault();lastTouchEnd=n;},{passive:false});
   const days=['日','月','火','水','木','金','土'];
   function tick(){
     const d=new Date();
