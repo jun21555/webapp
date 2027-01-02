@@ -1,0 +1,18 @@
+{
+  "name": "費用計算",
+  "short_name": "費用計算",
+  "description": "単価×数量で金額を出し、大項目ごとの小計と合計を表示",
+  "start_url": "cost-calculator.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbfdfb",
+  "theme_color": "#0b5d45",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
