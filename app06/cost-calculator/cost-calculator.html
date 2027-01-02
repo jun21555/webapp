@@ -44,6 +44,18 @@
   /* 帳簿の締めの二重線 */
   .total .sum span{display:inline-block;padding:0 2px 3px;border-bottom:5px double #fff;line-height:1.08}
 
+  .pbar{flex:none;display:flex;align-items:stretch;justify-content:space-between;gap:10px;background:#084634;color:#fff;
+    padding:0 calc(env(safe-area-inset-right) + 8px) 0 calc(env(safe-area-inset-left) + 8px)}
+  .pbar button{min-height:46px;padding:6px 8px;display:flex;align-items:center;gap:6px;font-size:15px;text-align:left}
+  .pbar button:active{background:rgba(255,255,255,.12)}
+  .pbar svg{flex:none;width:18px;height:18px}
+  #back{flex:none}
+  #pedit{min-width:0;font-weight:700;font-size:16px}
+  #pname{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.3}
+  .proj .what{padding-top:15px;padding-bottom:15px}
+  .proj .name{font-size:17px;font-weight:700}
+  .proj .amt{gap:6px;font-size:20px;padding-right:calc(env(safe-area-inset-right) + 12px)}
+  .proj .amt svg{width:14px;height:14px;color:var(--green);transform:rotate(-90deg)}
   .bar{flex:none;display:flex;align-items:center;justify-content:space-between;
     padding:8px var(--sr) 8px var(--sl);border-bottom:1px solid var(--rule)}
   .seg{display:flex;border:1px solid var(--green);border-radius:8px;overflow:hidden}
@@ -130,12 +142,16 @@
     <a class="home-btn" href="../index.html" aria-label="ホームへ戻る">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
     </a>
-    <div class="label">合計<small id="count"></small></div>
+    <div class="label"><span id="sumLabel">合計</span><small id="count"></small></div>
     <div class="sum num" aria-live="polite"><span id="total"></span></div>
   </header>
+  <div class="pbar" id="pbar" hidden>
+    <button id="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>案件一覧</button>
+    <button id="pedit" aria-label="案件の名前を変更"><span id="pname"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg></button>
+  </div>
   <div class="bar" id="bar">
     <div class="seg" role="group" aria-label="表示のしかた">
-      <button id="vGroup">大項目ごと</button><button id="vList">一覧</button>
+      <button id="vGroup">大項目ごと</button><button id="vList">入力順</button>
     </div>
     <button class="text-btn" id="foldAll"></button>
   </div>
@@ -183,19 +199,39 @@
   </form>
 </div>
 
+<div class="overlay" id="projOv" hidden>
+  <div class="shade" data-close></div>
+  <form class="sheet" role="dialog" aria-modal="true" aria-labelledby="projTitle" autocomplete="off" novalidate>
+    <div class="shead"><button type="button" data-close>キャンセル</button><h2 id="projTitle"></h2><button class="save" id="pSave" type="submit"></button></div>
+    <div class="sbody">
+      <p class="err" id="pErr" role="alert" hidden>案件の名前を入力してください</p>
+      <label class="f"><span>案件の名前</span><input id="pName" maxlength="60" placeholder="例：リビングの改装" enterkeyhint="done"></label>
+      <button type="button" class="danger" id="pDel">この案件を削除</button>
+    </div>
+  </form>
+</div>
+
 <script>
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const KEY = 'cost-calculator-v1', NOGROUP = '大項目なし';
+  const KEY = 'cost-calculator-v2', OLD_KEY = 'cost-calculator-v1', NOGROUP = '大項目なし';
   const UNITS = ['個', '本', '枚', '台', '箱', '式', 'm', '㎡', 'kg', '人', '時間', '日', '回', 'か月'];
 
   /* ---- 保存 ---- */
   // item: {id, group, name, mode:'calc'|'direct', price, qty, unit, amount}
-  let state = { items: [], view: 'group', closed: [] };
+  // project（案件）: {id, name, items, view:'group'|'list', closed:[閉じている大項目]}
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const project = (name, o = {}) => ({ id: o.id || newId(), name, items: Array.isArray(o.items) ? o.items : [], view: o.view === 'list' ? 'list' : 'group', closed: Array.isArray(o.closed) ? o.closed : [] });
+  let state = { projects: [] }, cur = null; // cur: 開いている案件（null なら案件一覧）
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.items)) state = { items: s.items, view: s.view === 'list' ? 'list' : 'group', closed: Array.isArray(s.closed) ? s.closed : [] };
+    if (s && Array.isArray(s.projects)) state = { projects: s.projects.map(p => project(p.name, p)) };
+    else {
+      // 案件がなかった頃のデータを「案件1」として引き継ぐ（元のデータは消さない）
+      const old = JSON.parse(localStorage.getItem(OLD_KEY));
+      if (old && Array.isArray(old.items) && old.items.length) { state.projects.push(project('案件1', old)); localStorage.setItem(KEY, JSON.stringify(state)); }
+    }
   } catch (_) {}
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -220,7 +256,7 @@
   const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg>';
   function groups() {
     const m = new Map();
-    for (const i of state.items) { if (!m.has(i.group)) m.set(i.group, []); m.get(i.group).push(i); }
+    for (const i of cur.items) { if (!m.has(i.group)) m.set(i.group, []); m.get(i.group).push(i); }
     return m;
   }
   function rowEl(i, showGroup) {
@@ -234,16 +270,45 @@
     b.onclick = () => openItem(i);
     return b;
   }
-  function render() {
-    const { items, view } = state, gs = groups(), main = $('main');
-    const t = yen(sum(items));
+  function showTotal(n) {
+    const t = yen(n);
     $('total').textContent = t;
-    $('total').style.fontSize = (t.length <= 10 ? 38 : t.length <= 13 ? 31 : t.length <= 16 ? 25 : 18) + 'px';
+    $('total').style.fontSize = (t.length <= 10 ? 38 : t.length <= 13 ? 29 : t.length <= 16 ? 22 : 17) + 'px';
+  }
+  function renderProjects() {
+    const main = $('main'), ps = state.projects, top = main.scrollTop;
+    showTotal(ps.reduce((a, p) => a + sum(p.items), 0));
+    $('sumLabel').textContent = '全体合計'; $('count').textContent = ps.length + '件';
+    $('bar').hidden = true; $('add').textContent = '案件を追加';
+    main.textContent = '';
+    if (!ps.length) {
+      const e = el('div', 'empty');
+      e.append(el('b', '', 'まず案件の名前を付けましょう'), '「案件を追加」から名前を付けると、その中に大項目と中項目を入れられます。');
+      main.append(e); return;
+    }
+    for (const p of ps) {
+      const b = el('button', 'row proj'), w = el('div', 'what');
+      const n = new Set(p.items.map(i => i.group)).size;
+      w.append(el('div', 'name', p.name), el('div', 'calc', p.items.length ? `大項目${n}、中項目${p.items.length}` : '項目はまだありません'));
+      const a = el('div', 'amt num', yen(sum(p.items))); a.insertAdjacentHTML('beforeend', CHEV);
+      b.append(w, a); b.onclick = () => openProject(p);
+      main.append(b);
+    }
+    main.scrollTop = top;
+  }
+  function render() {
+    const main = $('main');
+    $('pbar').hidden = !cur;
+    if (!cur) return renderProjects();
+    $('pname').textContent = cur.name;
+    $('add').textContent = '項目を追加'; $('sumLabel').textContent = '合計';
+    const { items, view } = cur, gs = groups();
+    showTotal(sum(items));
     $('count').textContent = items.length + '項目';
     $('bar').hidden = !items.length;
     $('vGroup').setAttribute('aria-pressed', view === 'group');
     $('vList').setAttribute('aria-pressed', view === 'list');
-    const allClosed = [...gs.keys()].every(g => state.closed.includes(g));
+    const allClosed = [...gs.keys()].every(g => cur.closed.includes(g));
     $('foldAll').hidden = view !== 'group';
     $('foldAll').textContent = allClosed ? 'すべて開く' : 'すべて閉じる';
     const top = main.scrollTop;
@@ -255,12 +320,12 @@
     }
     if (view === 'list') items.forEach(i => main.append(rowEl(i, true)));
     else for (const [g, list] of gs) {
-      const closed = state.closed.includes(g), label = g || NOGROUP;
+      const closed = cur.closed.includes(g), label = g || NOGROUP;
       const s = el('section', 'group' + (closed ? ' closed' : '')), h = el('div', 'ghead');
       const tg = el('button', 'gtoggle'); tg.innerHTML = CHEV;
       tg.setAttribute('aria-expanded', !closed);
       tg.append(el('span', 'gname', label), el('span', 'gsum num', yen(sum(list))));
-      tg.onclick = () => { state.closed = closed ? state.closed.filter(x => x !== g) : [...state.closed, g]; save(); render(); };
+      tg.onclick = () => { cur.closed = closed ? cur.closed.filter(x => x !== g) : [...cur.closed, g]; save(); render(); };
       const ed = el('button', 'gedit'); ed.innerHTML = PEN; ed.setAttribute('aria-label', label + 'の名前を変更');
       ed.onclick = () => openGroup(g);
       h.append(tg, ed); s.append(h);
@@ -273,16 +338,31 @@
       main.append(s);
     }
     const tail = el('div', 'tail'), c = el('button', 'text-btn', 'すべての項目を削除');
-    c.onclick = () => removeWithUndo(() => { state.items = []; state.closed = []; }, 'すべての項目を削除しました');
+    c.onclick = () => removeWithUndo(() => { cur.items = []; cur.closed = []; }, 'すべての項目を削除しました');
     tail.append(c); main.append(tail);
     main.scrollTop = top;
   }
-  $('vGroup').onclick = () => { state.view = 'group'; save(); render(); };
-  $('vList').onclick = () => { state.view = 'list'; save(); render(); };
+  $('vGroup').onclick = () => { cur.view = 'group'; save(); render(); };
+  $('vList').onclick = () => { cur.view = 'list'; save(); render(); };
   $('foldAll').onclick = () => {
     const ks = [...groups().keys()];
-    state.closed = ks.every(g => state.closed.includes(g)) ? [] : ks; save(); render();
+    cur.closed = ks.every(g => cur.closed.includes(g)) ? [] : ks; save(); render();
   };
+
+  /* ---- 案件一覧と詳細の行き来（iPhoneの端スワイプでも戻れる） ---- */
+  const find = id => state.projects.find(p => p.id === id) || null;
+  let listTop = 0;
+  function go(p) {
+    if (!cur) listTop = $('main').scrollTop;
+    cur = p; render(); $('main').scrollTop = p ? 0 : listTop;
+  }
+  function openProject(p) { $('toast').hidden = true; history.pushState({ fromList: true }, '', '#' + p.id); go(p); }
+  function toList() {
+    if (history.state && history.state.fromList) history.back();
+    else { history.replaceState(null, '', location.pathname); go(null); }
+  }
+  $('back').onclick = toList;
+  window.addEventListener('popstate', () => { hide(); go(find(location.hash.slice(1))); });
 
   /* ---- お知らせ・取り消し ---- */
   let toastTimer;
@@ -295,7 +375,7 @@
   function removeWithUndo(change, msg) {
     const before = JSON.stringify(state);
     change(); save(); render();
-    toast(msg, '元に戻す', () => { state = JSON.parse(before); save(); render(); }, 8000);
+    toast(msg, '元に戻す', () => { state = JSON.parse(before); cur = cur && find(cur.id); save(); render(); }, 8000);
   }
 
   /* ---- シート共通 ---- */
@@ -346,7 +426,7 @@
     F.amount.value = i && i.amount != null ? fmt(i.amount) : '';
     setMode(i ? i.mode : 'calc'); showResult();
     chips($('gChips'), [...groups().keys()].filter(Boolean), F.group);
-    const used = [...new Set(state.items.map(x => x.unit).filter(Boolean).reverse())];
+    const used = [...new Set(cur.items.map(x => x.unit).filter(Boolean).reverse())];
     chips($('uChips'), [...new Set([...used, ...UNITS])], F.unit);
   }
   function openItem(i, group) {
@@ -355,7 +435,7 @@
     show($('itemOv')); $('itemOv').querySelector('.sbody').scrollTop = 0;
     if (!i) (group ? F.name : F.group).focus();
   }
-  $('add').onclick = () => openItem(null);
+  $('add').onclick = () => cur ? openItem(null) : openNaming(null);
   function fail(input, msg) {
     $('err').textContent = msg; $('err').hidden = false; input.classList.add('bad'); input.focus();
     $('err').scrollIntoView({ block: 'nearest' }); return false;
@@ -374,8 +454,8 @@
       ? { group, name, mode, price, qty, unit: F.unit.value.trim(), amount: null }
       : { group, name, mode, price: null, qty: null, unit: '', amount };
     if (editing) Object.assign(editing, data);
-    else state.items.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...data });
-    state.closed = state.closed.filter(g => g !== group); // 追加した項目が見えるように開く
+    else cur.items.push({ id: newId(), ...data });
+    cur.closed = cur.closed.filter(g => g !== group); // 追加した項目が見えるように開く
     save(); render(); return true;
   }
   $('itemOv').querySelector('form').addEventListener('submit', e => { e.preventDefault(); if (commit()) hide(); });
@@ -384,7 +464,7 @@
     const g = F.group.value.trim(), m = mode;
     fill(null, g); setMode(m); F.name.focus();
   };
-  $('del').onclick = () => { const i = editing; hide(); removeWithUndo(() => { state.items = state.items.filter(x => x !== i); }, `「${i.name}」を削除しました`); };
+  $('del').onclick = () => { const i = editing; hide(); removeWithUndo(() => { cur.items = cur.items.filter(x => x !== i); }, `「${i.name}」を削除しました`); };
   $('mCalc').onclick = () => { setMode('calc'); dirty = true; clearErr(); };
   $('mDirect').onclick = () => {
     const p = parse(F.price.value), q = parse(F.qty.value);
@@ -410,10 +490,34 @@
   $('grpOv').querySelector('form').addEventListener('submit', e => {
     e.preventDefault();
     const to = $('rName').value.trim();
-    state.items.forEach(i => { if (i.group === renaming) i.group = to; });
-    state.closed = state.closed.map(g => g === renaming ? to : g);
+    cur.items.forEach(i => { if (i.group === renaming) i.group = to; });
+    cur.closed = cur.closed.map(g => g === renaming ? to : g);
     save(); render(); hide();
   });
+
+  /* ---- 案件の名前 ---- */
+  let naming = null;
+  function openNaming(p) {
+    naming = p; $('projTitle').textContent = p ? '案件の名前' : '案件を追加';
+    $('pName').value = p ? p.name : ''; $('pName').classList.remove('bad'); $('pErr').hidden = true;
+    $('pDel').hidden = !p; $('pSave').textContent = p ? '保存' : '作成';
+    show($('projOv')); $('pName').focus();
+  }
+  $('pedit').onclick = () => openNaming(cur);
+  $('pName').addEventListener('input', () => { dirty = true; $('pName').classList.remove('bad'); $('pErr').hidden = true; });
+  $('projOv').querySelector('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('pName').value.trim();
+    if (!name) { $('pErr').hidden = false; $('pName').classList.add('bad'); $('pName').focus(); return; }
+    hide();
+    if (naming) { naming.name = name; save(); render(); }
+    else { const p = project(name); state.projects.push(p); save(); openProject(p); }
+  });
+  $('pDel').onclick = () => {
+    const p = naming; hide();
+    removeWithUndo(() => { state.projects = state.projects.filter(x => x !== p); cur = null; }, `「${p.name}」を削除しました`);
+    toList();
+  };
 
   /* ---- 拡大防止 ---- */
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
@@ -426,7 +530,7 @@
     lastTouchEnd = n; lastTarget = e.target;
   }, { passive: false });
 
-  render();
+  go(find(location.hash.slice(1)));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>

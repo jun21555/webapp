@@ -1,5 +1,5 @@
 // 費用計算 Service Worker: ネット優先・失敗したらキャッシュ（オフラインでも起動できる）
-const CACHE = 'cost-calculator-v1';
+const CACHE = 'cost-calculator-v2';
 const SHELL = ['cost-calculator.html', 'manifest.webmanifest', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
