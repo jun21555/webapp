@@ -44,6 +44,12 @@
   /* 帳簿の締めの二重線 */
   .total .sum span{display:inline-block;padding:0 2px 3px;border-bottom:5px double #fff;line-height:1.08}
 
+  .paid{flex:none;display:flex;background:var(--green);color:#cfe4d8;font-size:13px;
+    padding:0 var(--sr) 12px var(--sl)}
+  .paid div{flex:1 1 0;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:6px;white-space:nowrap}
+  .paid div+div{margin-left:12px;padding-left:12px;border-left:1px solid rgba(255,255,255,.35)}
+  .paid .num{font-size:19px;color:#fff}
+  .paid.long .num{font-size:14px}
   .pbar{flex:none;display:flex;align-items:stretch;justify-content:space-between;gap:10px;background:#084634;color:#fff;
     padding:0 calc(env(safe-area-inset-right) + 8px) 0 calc(env(safe-area-inset-left) + 8px)}
   .pbar button{min-height:46px;padding:6px 8px;display:flex;align-items:center;gap:6px;font-size:15px;text-align:left}
@@ -76,7 +82,14 @@
   .gedit{flex:none;width:48px;margin-right:env(safe-area-inset-right);display:flex;align-items:center;justify-content:center;color:var(--green)}
   .gedit svg{width:19px;height:19px}
   .row{width:100%;display:flex;align-items:stretch;text-align:left;border-bottom:1px solid var(--rule)}
-  .row:active,.gtoggle:active,.gedit:active,.addrow:active{background:#eef6f1}
+  .edit{flex:1;min-width:0;display:flex;align-items:stretch;text-align:left}
+  .row .edit .what{padding-left:4px}
+  .chk{flex:none;width:calc(env(safe-area-inset-left) + 54px);min-height:54px;padding-left:calc(env(safe-area-inset-left) + 6px);display:flex;align-items:center;justify-content:center}
+  .chk i{width:26px;height:26px;border:2px solid #7fa693;border-radius:7px;background:#fff;display:flex;align-items:center;justify-content:center;color:transparent}
+  .chk svg{width:18px;height:18px}
+  .chk[aria-checked=true] i{background:var(--green);border-color:var(--green);color:#fff}
+  .isPaid .name,.isPaid .amt{color:var(--sub)}
+  button.row:active,.edit:active,.chk:active,.gtoggle:active,.gedit:active,.addrow:active{background:#eef6f1}
   .row .what{flex:1;min-width:0;padding:10px 10px 10px var(--sl)}
   .row .name{overflow-wrap:anywhere}
   .row .calc{font-size:14px;color:var(--sub);overflow-wrap:anywhere}
@@ -145,6 +158,10 @@
     <div class="label"><span id="sumLabel">合計</span><small id="count"></small></div>
     <div class="sum num" aria-live="polite"><span id="total"></span></div>
   </header>
+  <div class="paid">
+    <div>支払済<span class="num" id="paidSum"></span></div>
+    <div>未払い<span class="num" id="unpaidSum"></span></div>
+  </div>
   <div class="pbar" id="pbar" hidden>
     <button id="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>案件一覧</button>
     <button id="pedit" aria-label="案件の名前を変更"><span id="pname"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg></button>
@@ -219,7 +236,7 @@
   const UNITS = ['個', '本', '枚', '台', '箱', '式', 'm', '㎡', 'kg', '人', '時間', '日', '回', 'か月'];
 
   /* ---- 保存 ---- */
-  // item: {id, group, name, mode:'calc'|'direct', price, qty, unit, amount}
+  // item: {id, group, name, mode:'calc'|'direct', price, qty, unit, amount, paid}
   // project（案件）: {id, name, items, view:'group'|'list', closed:[閉じている大項目]}
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const project = (name, o = {}) => ({ id: o.id || newId(), name, items: Array.isArray(o.items) ? o.items : [], view: o.view === 'list' ? 'list' : 'group', closed: Array.isArray(o.closed) ? o.closed : [] });
@@ -253,6 +270,7 @@
   /* ---- 表示 ---- */
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>';
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg>';
   function groups() {
     const m = new Map();
@@ -260,7 +278,7 @@
     return m;
   }
   function rowEl(i, showGroup) {
-    const b = el('button', 'row'), w = el('div', 'what');
+    const row = el('div', 'row' + (i.paid ? ' isPaid' : '')), b = el('button', 'edit'), w = el('div', 'what');
     w.append(el('div', 'name', i.name));
     const parts = [];
     if (i.mode === 'calc') parts.push(`${yen(i.price)} × ${fmt(i.qty)}${i.unit ? ' ' + i.unit : ''}`);
@@ -268,16 +286,26 @@
     if (parts.length) w.append(el('div', 'calc', parts[0]));
     b.append(w, el('div', 'amt num', fmt(amountOf(i))));
     b.onclick = () => openItem(i);
-    return b;
+    const c = el('button', 'chk'); c.innerHTML = '<i>' + CHECK + '</i>';
+    c.setAttribute('role', 'checkbox'); c.setAttribute('aria-checked', !!i.paid); c.setAttribute('aria-label', i.name + 'を支払済にする');
+    c.onclick = () => { // 行を作り直さず、その場で切り替える
+      i.paid = !i.paid; save();
+      c.setAttribute('aria-checked', i.paid); row.classList.toggle('isPaid', i.paid); showTotal(cur.items);
+    };
+    row.append(c, b);
+    return row;
   }
-  function showTotal(n) {
-    const t = yen(n);
+  const paidOf = list => sum(list.filter(i => i.paid));
+  function showTotal(list) {
+    const all = sum(list), paid = paidOf(list), t = yen(all), a = yen(paid), b = yen(all - paid);
+    $('paidSum').textContent = a; $('unpaidSum').textContent = b;
+    $('paidSum').closest('.paid').classList.toggle('long', Math.max(a.length, b.length) > 11);
     $('total').textContent = t;
     $('total').style.fontSize = (t.length <= 10 ? 38 : t.length <= 13 ? 29 : t.length <= 16 ? 22 : 17) + 'px';
   }
   function renderProjects() {
     const main = $('main'), ps = state.projects, top = main.scrollTop;
-    showTotal(ps.reduce((a, p) => a + sum(p.items), 0));
+    showTotal(ps.flatMap(p => p.items));
     $('sumLabel').textContent = '全体合計'; $('count').textContent = ps.length + '件';
     $('bar').hidden = true; $('add').textContent = '案件を追加';
     main.textContent = '';
@@ -290,6 +318,7 @@
       const b = el('button', 'row proj'), w = el('div', 'what');
       const n = new Set(p.items.map(i => i.group)).size;
       w.append(el('div', 'name', p.name), el('div', 'calc', p.items.length ? `大項目${n}、中項目${p.items.length}` : '項目はまだありません'));
+      if (p.items.some(i => i.paid)) w.append(el('div', 'calc', p.items.every(i => i.paid) ? 'すべて支払済' : '未払い ' + yen(sum(p.items) - paidOf(p.items))));
       const a = el('div', 'amt num', yen(sum(p.items))); a.insertAdjacentHTML('beforeend', CHEV);
       b.append(w, a); b.onclick = () => openProject(p);
       main.append(b);
@@ -303,7 +332,7 @@
     $('pname').textContent = cur.name;
     $('add').textContent = '項目を追加'; $('sumLabel').textContent = '合計';
     const { items, view } = cur, gs = groups();
-    showTotal(sum(items));
+    showTotal(items);
     $('count').textContent = items.length + '項目';
     $('bar').hidden = !items.length;
     $('vGroup').setAttribute('aria-pressed', view === 'group');
